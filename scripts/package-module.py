@@ -121,7 +121,7 @@ def main() -> None:
     parser.add_argument("--abi", choices=["arm64-v8a", "x86_64"], default=None,
                         help="Only include the given ABI's binaries (smaller zip).")
     parser.add_argument("--output", default=None,
-                        help="Output path. Defaults to dist/星盘.zip or dist/星盘_<abi>.zip.")
+                        help="Output path. Defaults to dist/XingPan.zip or dist/XingPan_<abi>.zip.")
     args = parser.parse_args()
 
     props = read_module_prop()
