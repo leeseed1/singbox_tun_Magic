@@ -121,23 +121,24 @@ def main() -> None:
     parser.add_argument("--abi", choices=["arm64-v8a", "x86_64"], default=None,
                         help="Only include the given ABI's binaries (smaller zip).")
     parser.add_argument("--output", default=None,
-                        help="Output path. Defaults to dist/XingPan.zip or dist/XingPan_<abi>.zip.")
+                        help="Output path. Defaults to dist/singbox_tun_Magic_v<version>.zip or dist/singbox_tun_Magic_<abi>_v<version>.zip.")
     args = parser.parse_args()
 
     props = read_module_prop()
     abi = args.abi
+    version = props.get("version", "dev")
     download_rulesets()
 
     if abi:
         required_bins = [f"bin/{abi}/sing-box", f"bin/{abi}/magic-fetch", f"bin/{abi}/magicctl-go"]
-        default_name = f"星盘_{abi}.zip"
+        default_name = f"singbox_tun_Magic_{abi}_v{version}.zip"
     else:
         required_bins = [
             "bin/arm64-v8a/sing-box", "bin/x86_64/sing-box",
             "bin/arm64-v8a/magic-fetch", "bin/x86_64/magic-fetch",
             "bin/arm64-v8a/magicctl-go", "bin/x86_64/magicctl-go",
         ]
-        default_name = "星盘.zip"
+        default_name = f"singbox_tun_Magic_v{version}.zip"
 
     missing = ["module.prop", "customize.sh", "common/magicctl", "bin/applist.dex"] + [
         f"common/lib/{name}.sh" for name in common_libs_from_magicctl()
@@ -166,4 +167,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

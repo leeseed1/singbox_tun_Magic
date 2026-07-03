@@ -118,6 +118,9 @@ netwatch_event_is_known_ipv6_addr_refresh() {
   esac
   set -- $event
   [ "$1" = "Deleted" ] && return 1
+  case "$event" in
+    *" deprecated "*|*" tentative "*|*" dadfailed "*|*"valid_lft 0sec"*|*"preferred_lft 0sec"*) return 1 ;;
+  esac
   iface="${2%%@*}"
   family="$3"
   address="$4"
@@ -129,7 +132,17 @@ netwatch_event_is_known_ipv6_addr_refresh() {
 
 netwatch_event_is_ipv6_lifetime_line() {
   case "$1" in
+    *" inet6 "*) return 1 ;;
     *"valid_lft "*"preferred_lft"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+netwatch_event_bypasses_cooldown() {
+  event="$1"
+  netwatch_event_is_default_route "$event" && return 0
+  case "$event" in
+    Deleted\ *" inet6 "*|*" inet6 "*) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -181,10 +194,10 @@ netwatch() {
         log_netwatch_own_tun_grace_once
         continue
       fi
-      if netwatch_event_is_ipv6_lifetime_line "$event"; then
+      if netwatch_event_is_known_ipv6_addr_refresh "$event"; then
         continue
       fi
-      if netwatch_event_is_known_ipv6_addr_refresh "$event"; then
+      if netwatch_event_is_ipv6_lifetime_line "$event"; then
         continue
       fi
       if netwatch_event_is_noise_iface "$event"; then
@@ -199,11 +212,15 @@ netwatch() {
         log "network watch tun missing after event: $event"
       fi
       netwatch_event_updates_ipv6_addr_state "$event"
+      bypass_cooldown=false
+      if netwatch_event_bypasses_cooldown "$event"; then
+        bypass_cooldown=true
+      fi
       now="$(date +%s 2>/dev/null || echo 0)"
       case "$now" in ''|*[!0-9]*) now=0 ;; esac
       cooldown="$SBMAGIC_NETWORK_RECOVERY_COOLDOWN"
       case "$cooldown" in ''|*[!0-9]*) cooldown=30 ;; esac
-      if [ "$own_tun_event" != "true" ] && [ "$last_event" -ne 0 ] && [ $((now - last_event)) -lt "$cooldown" ]; then
+      if [ "$own_tun_event" != "true" ] && [ "$bypass_cooldown" != "true" ] && [ "$last_event" -ne 0 ] && [ $((now - last_event)) -lt "$cooldown" ]; then
         continue
       fi
       last_event="$now"

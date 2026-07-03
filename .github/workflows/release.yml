@@ -44,17 +44,29 @@ jobs:
         run: bash scripts/build-helpers.sh
 
       - name: Package modules
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          python3 scripts/package-module.py --output "dist/XingPan.zip"
-          python3 scripts/package-module.py --abi arm64-v8a --output "dist/XingPan_arm64-v8a.zip"
-          python3 scripts/package-module.py --abi x86_64 --output "dist/XingPan_x86_64.zip"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            tag="${INPUT_TAG}"
+          else
+            tag="${GITHUB_REF_NAME}"
+          fi
+          version="${tag#v}"
+          asset_all="singbox_tun_Magic_v${version}.zip"
+          asset_arm64="singbox_tun_Magic_arm64-v8a_v${version}.zip"
+          asset_x86_64="singbox_tun_Magic_x86_64_v${version}.zip"
+
+          python3 scripts/package-module.py --output "dist/${asset_all}"
+          python3 scripts/package-module.py --abi arm64-v8a --output "dist/${asset_arm64}"
+          python3 scripts/package-module.py --abi x86_64 --output "dist/${asset_x86_64}"
           python3 scripts/write-update-json.py \
             --repository "${{ github.repository }}" \
-            --zip-name "XingPan.zip"
-          test -f "dist/XingPan.zip"
-          test -f "dist/XingPan_arm64-v8a.zip"
-          test -f "dist/XingPan_x86_64.zip"
+            --zip-name "${asset_all}"
+          test -f "dist/${asset_all}"
+          test -f "dist/${asset_arm64}"
+          test -f "dist/${asset_x86_64}"
           test -f dist/update.json
           ls -lh dist/
 
@@ -84,6 +96,12 @@ jobs:
             echo "module.prop version (${prop_version}) does not match tag (${tag})" >&2
             exit 1
           fi
+          asset_all="singbox_tun_Magic_v${version}.zip"
+          asset_arm64="singbox_tun_Magic_arm64-v8a_v${version}.zip"
+          asset_x86_64="singbox_tun_Magic_x86_64_v${version}.zip"
+          label_all="星盘-v${version}.zip"
+          label_arm64="星盘_arm64-v8a-v${version}.zip"
+          label_x86_64="星盘_x86_64-v${version}.zip"
 
           gh release delete "${tag}" --repo "${GITHUB_REPOSITORY}" --yes 2>/dev/null || true
           gh release create "${tag}" \
@@ -92,16 +110,21 @@ jobs:
             --title "星盘 ${tag}" \
             --notes "" \
             --latest \
-            "dist/XingPan.zip" \
-            "dist/XingPan_arm64-v8a.zip" \
-            "dist/XingPan_x86_64.zip" \
+            "dist/${asset_all}#${label_all}" \
+            "dist/${asset_arm64}#${label_arm64}" \
+            "dist/${asset_x86_64}#${label_x86_64}" \
             "dist/update.json"
 
           names="$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
-          echo "${names}" | grep -Fx "XingPan.zip"
-          echo "${names}" | grep -Fx "XingPan_arm64-v8a.zip"
-          echo "${names}" | grep -Fx "XingPan_x86_64.zip"
+          echo "${names}" | grep -Fx "${asset_all}"
+          echo "${names}" | grep -Fx "${asset_arm64}"
+          echo "${names}" | grep -Fx "${asset_x86_64}"
           echo "${names}" | grep -Fx "update.json"
+
+          assets_json="$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json assets)"
+          printf '%s' "${assets_json}" | jq -e --arg name "${asset_all}" --arg label "${label_all}" '.assets[] | select(.name == $name and .label == $label)' >/dev/null
+          printf '%s' "${assets_json}" | jq -e --arg name "${asset_arm64}" --arg label "${label_arm64}" '.assets[] | select(.name == $name and .label == $label)' >/dev/null
+          printf '%s' "${assets_json}" | jq -e --arg name "${asset_x86_64}" --arg label "${label_x86_64}" '.assets[] | select(.name == $name and .label == $label)' >/dev/null
 
           gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${tag}" \
             --jq '.assets[] | {name, label, size}'
@@ -115,10 +138,11 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Only the bot token is strictly required as a secret; the chat
-          # defaults to the public group. A missing token skips the
-          # announcement without failing the release (forks have no secret).
           if [ -z "${TELEGRAM_BOT_TOKEN:-}" ]; then
+            if [ "${GITHUB_REPOSITORY}" = "XUANJI233/singbox_tun_Magic" ]; then
+              echo "TELEGRAM_BOT_TOKEN is required on ${GITHUB_REPOSITORY}" >&2
+              exit 1
+            fi
             echo "TELEGRAM_BOT_TOKEN not set; skipping Telegram announcement"
             exit 0
           fi
@@ -129,21 +153,35 @@ jobs:
           else
             tag="${GITHUB_REF_NAME}"
           fi
+          if [ -z "${tag}" ]; then
+            echo "release tag is empty" >&2
+            exit 1
+          fi
           release_url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}"
 
-          # Build the message with printf so newlines stay inside the indented
-          # YAML block scalar (literal line breaks at column 0 would end it).
-          text="$(printf '🚀 <b>星盘 %s</b> 已发布\n\n📦 通用包 / arm64-v8a / x86_64\n🔄 KernelSU · Magisk WebUI 内可直接更新\n\n🔗 %s' "${tag}" "${release_url}")"
+          text="$(printf '<b>星盘 %s 已发布</b>\n\n下载: %s' "${tag}" "${release_url}")"
 
           http_code="$(curl -sS -o /tmp/tg_resp.json -w '%{http_code}' \
+            --retry 3 \
+            --retry-delay 2 \
+            --connect-timeout 10 \
+            --max-time 30 \
             "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${chat_id}" \
             --data-urlencode "text=${text}" \
             --data-urlencode "parse_mode=HTML" \
-            --data-urlencode "disable_web_page_preview=false" || true)"
+            --data-urlencode "disable_web_page_preview=true")" || {
+            curl_status="$?"
+            echo "Telegram request failed (curl exit ${curl_status})" >&2
+            cat /tmp/tg_resp.json 2>/dev/null || true
+            echo
+            exit "${curl_status}"
+          }
           echo "Telegram API HTTP ${http_code}"
-          cat /tmp/tg_resp.json 2>/dev/null || true
-          echo
           if [ "${http_code}" != "200" ]; then
-            echo "::warning::Telegram announcement failed (HTTP ${http_code}); release itself is unaffected"
+            cat /tmp/tg_resp.json 2>/dev/null || true
+            echo
+            echo "Telegram announcement failed (HTTP ${http_code})" >&2
+            exit 1
           fi
+          echo "Telegram announcement sent"

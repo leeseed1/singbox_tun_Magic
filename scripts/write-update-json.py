@@ -23,12 +23,12 @@ def read_module_prop() -> dict[str, str]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Write Magisk-compatible update.json.")
     parser.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY", "XUANJI233/singbox_tun_Magic"))
-    parser.add_argument("--zip-name", default="XingPan.zip")
+    parser.add_argument("--zip-name", default=None)
     parser.add_argument("--out", default=str(ROOT / "dist" / "update.json"))
     args = parser.parse_args()
 
     props = read_module_prop()
-    zip_name = quote(args.zip_name)
+    zip_name = quote(args.zip_name or f"singbox_tun_Magic_v{props['version']}.zip")
     release_base = f"https://github.com/{args.repository}/releases/latest"
     data = {
         "version": props["version"],
@@ -45,4 +45,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
