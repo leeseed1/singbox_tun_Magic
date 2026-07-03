@@ -61,3 +61,4 @@ ruleset_refresh() {
     echo "ruleset_refreshed=true"
   fi
 }
+

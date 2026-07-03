@@ -78,3 +78,4 @@ recover_if_unhealthy() {
 recover_service() {
   recover_if_unhealthy "manual"
 }
+

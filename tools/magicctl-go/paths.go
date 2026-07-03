@@ -20,6 +20,8 @@ type paths struct {
 	proxyPackages    string
 	freeFlowPackages string
 	dnsDirectFile    string
+	uidsIncludeFile  string
+	uidsExcludeFile  string
 	geositeCN        string
 	geoipCN          string
 	configFile       string
@@ -53,6 +55,8 @@ func newPaths(dataDir string) paths {
 		proxyPackages:    filepath.Join(configDir, "packages.proxy"),
 		freeFlowPackages: filepath.Join(configDir, "packages.free-flow"),
 		dnsDirectFile:    filepath.Join(configDir, "dns-direct-domains.txt"),
+		uidsIncludeFile:  filepath.Join(configDir, "uids.include"),
+		uidsExcludeFile:  filepath.Join(configDir, "uids.exclude"),
 		geositeCN:        filepath.Join(rulesetDir, "geosite-cn.srs"),
 		geoipCN:          filepath.Join(rulesetDir, "geoip-cn.srs"),
 		configFile:       filepath.Join(runtimeDir, "config.json"),

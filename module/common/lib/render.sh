@@ -98,3 +98,4 @@ check_config_scratch() {
   CONFIG_FILE="$old_config_file"
   return "$rc"
 }
+

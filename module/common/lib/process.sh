@@ -178,3 +178,4 @@ apply_oom_score_adj() {
     log "oom protect failed for $label pid=$pid"
   fi
 }
+

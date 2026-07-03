@@ -9,6 +9,8 @@ config_file_for() {
     include) echo "$INCLUDE_FILE" ;;
     proxy-packages|packages-proxy) echo "$PROXY_PACKAGES_FILE" ;;
     free-flow-packages|packages-free-flow) echo "$FREE_FLOW_PACKAGES_FILE" ;;
+    uids-include|include-uids) echo "$UIDS_INCLUDE_FILE" ;;
+    uids-exclude|exclude-uids) echo "$UIDS_EXCLUDE_FILE" ;;
     dns-direct) echo "$DNS_DIRECT_FILE" ;;
     *) return 1 ;;
   esac
@@ -27,7 +29,7 @@ config_migration_notice() {
 
 config_set() {
   key="$1"
-  file="$(config_file_for "$key")" || die "unknown config key: $key"
+  file="$(config_file_for "$key")" || die "unknown config key: $1"
   acquire_config_lock || die "another config operation is already in progress"
   tmp=""
   trap '[ -n "$tmp" ] && rm -f "$tmp"; release_config_lock' EXIT INT TERM HUP
@@ -57,7 +59,7 @@ config_set() {
 
 config_requires_check() {
   case "$1" in
-    settings|outbounds|exclude|include|proxy-packages|packages-proxy|free-flow-packages|packages-free-flow|dns-direct) return 0 ;;
+    settings|outbounds|exclude|include|proxy-packages|packages-proxy|free-flow-packages|packages-free-flow|uids-include|uids-exclude|dns-direct) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -68,7 +70,7 @@ config_requires_check() {
 
 config_rollback() {
   key="$1"
-  file="$(config_file_for "$key")" || die "unknown config key: $key"
+  file="$(config_file_for "$key")" || die "unknown config key: $1"
   acquire_config_lock || die "another config operation is already in progress"
   trap 'release_config_lock' EXIT INT TERM HUP
   [ -f "$file.bak" ] || die "no backup available for $key"
@@ -82,3 +84,5 @@ config_rollback() {
   release_config_lock
   echo "ok"
 }
+
+

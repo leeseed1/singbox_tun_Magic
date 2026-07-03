@@ -186,3 +186,4 @@ json_bool() {
     *) die "invalid boolean '$1': use true or false" ;;
   esac
 }
+

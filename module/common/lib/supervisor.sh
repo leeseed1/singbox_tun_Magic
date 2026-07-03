@@ -239,3 +239,4 @@ ensure_watchdog() {
   "$0" watchdog >/dev/null 2>&1 &
   release_watchdog_lock
 }
+

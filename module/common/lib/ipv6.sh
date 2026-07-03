@@ -209,3 +209,4 @@ refresh_ipv6_runtime_state() {
   log "IPv6 auto fallback state changed: available=$ipv6_available effective=$ipv6_detected_mode reason=$ipv6_reason"
   return 2
 }
+

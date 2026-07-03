@@ -43,3 +43,4 @@ apply_api_firewall() {
   }
   log "api firewall active on 127.0.0.1:$SBMAGIC_API_PORT"
 }
+

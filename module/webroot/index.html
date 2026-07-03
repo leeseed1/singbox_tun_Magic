@@ -475,6 +475,15 @@
         </div>
         <div>
           <div class="col-title">强制免流策略(packages.free-flow)</div>
+        </div>
+        <div>
+          <div class="col-title">自定义 UID 接入 TUN (Beta) <span class="badge">Beta</span></div>
+          <textarea id="uids-include-text" spellcheck="false" placeholder="一行一个 UID 数字，示例: 2000 (shell)"></textarea>
+        </div>
+        <div>
+          <div class="col-title">自定义 UID 排除 TUN (Beta) <span class="badge">Beta</span></div>
+          <textarea id="uids-exclude-text" spellcheck="false" placeholder="一行一个 UID 数字"></textarea>
+        </div>
           <textarea id="free-flow-packages-text" spellcheck="false" placeholder="一行一个包名"></textarea>
         </div>
       </div>
@@ -2102,6 +2111,8 @@ async function loadPerApp() {
     document.getElementById("exclude-text").value = await ctl("config", "get", "exclude");
     document.getElementById("include-text").value = await ctl("config", "get", "include");
     document.getElementById("proxy-packages-text").value = await ctl("config", "get", "proxy-packages");
+    document.getElementById("uids-include-text").value = await ctl("config", "get", "uids-include");
+    document.getElementById("uids-exclude-text").value = await ctl("config", "get", "uids-exclude");
     document.getElementById("free-flow-packages-text").value = await ctl("config", "get", "free-flow-packages");
     perAppLoaded = true;
     updatePackageModeUi();
@@ -2691,3 +2702,6 @@ showMigrationNotice();
 </script>
 </body>
 </html>
+
+
+

@@ -113,3 +113,4 @@ applist() {
   [ -n "$out" ] || die "failed to read installed app labels"
   printf '%s\n' "$out" | sort -f -t "$(printf '\t')" -k2 | filter_applist_scope "$scope"
 }
+

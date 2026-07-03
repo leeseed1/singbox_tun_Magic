@@ -208,3 +208,4 @@ logs() {
   esac
   tail -n "$lines" "$file" 2>/dev/null || true
 }
+

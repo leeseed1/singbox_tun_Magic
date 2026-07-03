@@ -76,6 +76,8 @@ config_set_per_app() {
   marker_include="__SBMAGIC_INCLUDE_PACKAGES__"
   marker_proxy="__SBMAGIC_PROXY_PACKAGES__"
   marker_free_flow="__SBMAGIC_FREE_FLOW_PACKAGES__"
+  marker_uids_include="__SBMAGIC_INCLUDE_UIDS__"
+  marker_uids_exclude="__SBMAGIC_EXCLUDE_UIDS__"
   acquire_config_lock || die "another config operation is already in progress"
   tmp_mode=""
   tmp_settings=""
@@ -83,12 +85,16 @@ config_set_per_app() {
   tmp_include=""
   tmp_proxy=""
   tmp_free_flow=""
+  tmp_uids_include=""
+  tmp_uids_exclude=""
   old_settings_file=""
   old_exclude_file=""
   old_include_file=""
   old_proxy_packages_file=""
   old_free_flow_packages_file=""
-  trap '[ -n "$tmp_mode" ] && rm -f "$tmp_mode"; [ -n "$tmp_settings" ] && rm -f "$tmp_settings"; [ -n "$tmp_exclude" ] && rm -f "$tmp_exclude"; [ -n "$tmp_include" ] && rm -f "$tmp_include"; [ -n "$tmp_proxy" ] && rm -f "$tmp_proxy"; [ -n "$tmp_free_flow" ] && rm -f "$tmp_free_flow"; release_config_lock' EXIT INT TERM HUP
+  old_uids_include_file=""
+  old_uids_exclude_file=""
+  trap '[ -n "$tmp_mode" ] && rm -f "$tmp_mode"; [ -n "$tmp_settings" ] && rm -f "$tmp_settings"; [ -n "$tmp_exclude" ] && rm -f "$tmp_exclude"; [ -n "$tmp_include" ] && rm -f "$tmp_include"; [ -n "$tmp_proxy" ] && rm -f "$tmp_proxy"; [ -n "$tmp_free_flow" ] && rm -f "$tmp_free_flow"; [ -n "$tmp_uids_include" ] && rm -f "$tmp_uids_include"; [ -n "$tmp_uids_exclude" ] && rm -f "$tmp_uids_exclude"; release_config_lock' EXIT INT TERM HUP
   mkdirs
   tmp_mode="$RUNTIME_DIR/package-mode.$$"
   tmp_settings="$SETTINGS_FILE.tmp.$$"
@@ -96,28 +102,36 @@ config_set_per_app() {
   tmp_include="$INCLUDE_FILE.tmp.$$"
   tmp_proxy="$PROXY_PACKAGES_FILE.tmp.$$"
   tmp_free_flow="$FREE_FLOW_PACKAGES_FILE.tmp.$$"
+  tmp_uids_include="$UIDS_INCLUDE_FILE.tmp.$$"
+  tmp_uids_exclude="$UIDS_EXCLUDE_FILE.tmp.$$"
   : > "$tmp_mode"
   : > "$tmp_exclude"
   : > "$tmp_include"
   : > "$tmp_proxy"
   : > "$tmp_free_flow"
+  : > "$tmp_uids_include"
+  : > "$tmp_uids_exclude"
   awk \
     -v marker_mode="$marker_mode" -v marker_exclude="$marker_exclude" \
     -v marker_include="$marker_include" -v marker_proxy="$marker_proxy" \
-    -v marker_free_flow="$marker_free_flow" \
+    -v marker_free_flow="$marker_free_flow" -v marker_uids_include="$marker_uids_include" \
+    -v marker_uids_exclude="$marker_uids_exclude" \
     -v mode="$tmp_mode" -v exclude="$tmp_exclude" -v include="$tmp_include" \
-    -v proxy="$tmp_proxy" -v free_flow="$tmp_free_flow" '
+    -v proxy="$tmp_proxy" -v free_flow="$tmp_free_flow" -v uids_include="$tmp_uids_include" \
+    -v uids_exclude="$tmp_uids_exclude" '
       $0 == marker_mode { out = mode; seen_mode = 1; next }
       $0 == marker_exclude { out = exclude; seen_exclude = 1; next }
       $0 == marker_include { out = include; seen_include = 1; next }
       $0 == marker_proxy { out = proxy; seen_proxy = 1; next }
       $0 == marker_free_flow { out = free_flow; seen_free_flow = 1; next }
+      $0 == marker_uids_include { out = uids_include; seen_uids_include = 1; next }
+      $0 == marker_uids_exclude { out = uids_exclude; seen_uids_exclude = 1; next }
       out != "" { print > out }
       END {
-        if (!seen_mode || !seen_exclude || !seen_include || !seen_proxy || !seen_free_flow) exit 2
+        if (!seen_mode || !seen_exclude || !seen_include || !seen_proxy || !seen_free_flow || !seen_uids_include || !seen_uids_exclude) exit 2
       }
     ' || {
-      rm -f "$tmp_mode" "$tmp_settings" "$tmp_exclude" "$tmp_include" "$tmp_proxy" "$tmp_free_flow"
+      rm -f "$tmp_mode" "$tmp_settings" "$tmp_exclude" "$tmp_include" "$tmp_proxy" "$tmp_free_flow" "$tmp_uids_include" "$tmp_uids_exclude"
       die "per-app payload missing marker"
     }
 
@@ -131,18 +145,24 @@ config_set_per_app() {
   old_include_file="$INCLUDE_FILE"
   old_proxy_packages_file="$PROXY_PACKAGES_FILE"
   old_free_flow_packages_file="$FREE_FLOW_PACKAGES_FILE"
+  old_uids_include_file="$UIDS_INCLUDE_FILE"
+  old_uids_exclude_file="$UIDS_EXCLUDE_FILE"
   SETTINGS_FILE="$tmp_settings"
   EXCLUDE_FILE="$tmp_exclude"
   INCLUDE_FILE="$tmp_include"
   PROXY_PACKAGES_FILE="$tmp_proxy"
   FREE_FLOW_PACKAGES_FILE="$tmp_free_flow"
+  UIDS_INCLUDE_FILE="$tmp_uids_include"
+  UIDS_EXCLUDE_FILE="$tmp_uids_exclude"
   if ! ( check_config_scratch ) >/dev/null 2>&1; then
     SETTINGS_FILE="$old_settings_file"
     EXCLUDE_FILE="$old_exclude_file"
     INCLUDE_FILE="$old_include_file"
     PROXY_PACKAGES_FILE="$old_proxy_packages_file"
     FREE_FLOW_PACKAGES_FILE="$old_free_flow_packages_file"
-    rm -f "$tmp_mode" "$tmp_settings" "$tmp_exclude" "$tmp_include" "$tmp_proxy" "$tmp_free_flow"
+    UIDS_INCLUDE_FILE="$old_uids_include_file"
+    UIDS_EXCLUDE_FILE="$old_uids_exclude_file"
+    rm -f "$tmp_mode" "$tmp_settings" "$tmp_exclude" "$tmp_include" "$tmp_proxy" "$tmp_free_flow" "$tmp_uids_include" "$tmp_uids_exclude"
     die "rendered config check failed for per-app settings; kept previous files"
   fi
   SETTINGS_FILE="$old_settings_file"
@@ -150,21 +170,28 @@ config_set_per_app() {
   INCLUDE_FILE="$old_include_file"
   PROXY_PACKAGES_FILE="$old_proxy_packages_file"
   FREE_FLOW_PACKAGES_FILE="$old_free_flow_packages_file"
+  UIDS_INCLUDE_FILE="$old_uids_include_file"
+  UIDS_EXCLUDE_FILE="$old_uids_exclude_file"
 
   cp -f "$SETTINGS_FILE" "$SETTINGS_FILE.bak" 2>/dev/null
   cp -f "$EXCLUDE_FILE" "$EXCLUDE_FILE.bak" 2>/dev/null
   cp -f "$INCLUDE_FILE" "$INCLUDE_FILE.bak" 2>/dev/null
   cp -f "$PROXY_PACKAGES_FILE" "$PROXY_PACKAGES_FILE.bak" 2>/dev/null
   cp -f "$FREE_FLOW_PACKAGES_FILE" "$FREE_FLOW_PACKAGES_FILE.bak" 2>/dev/null
+  cp -f "$UIDS_INCLUDE_FILE" "$UIDS_INCLUDE_FILE.bak" 2>/dev/null
+  cp -f "$UIDS_EXCLUDE_FILE" "$UIDS_EXCLUDE_FILE.bak" 2>/dev/null
   mv -f "$tmp_settings" "$SETTINGS_FILE"
   mv -f "$tmp_exclude" "$EXCLUDE_FILE"
   mv -f "$tmp_include" "$INCLUDE_FILE"
   mv -f "$tmp_proxy" "$PROXY_PACKAGES_FILE"
   mv -f "$tmp_free_flow" "$FREE_FLOW_PACKAGES_FILE"
-  chmod 600 "$SETTINGS_FILE" "$EXCLUDE_FILE" "$INCLUDE_FILE" "$PROXY_PACKAGES_FILE" "$FREE_FLOW_PACKAGES_FILE"
+  mv -f "$tmp_uids_include" "$UIDS_INCLUDE_FILE"
+  mv -f "$tmp_uids_exclude" "$UIDS_EXCLUDE_FILE"
   rm -f "$tmp_mode"
   log "config set per-app"
   trap - EXIT INT TERM HUP
   release_config_lock
   echo "ok"
 }
+
+

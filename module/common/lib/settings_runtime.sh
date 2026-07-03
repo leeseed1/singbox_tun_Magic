@@ -37,3 +37,4 @@ validate_interface_name() {
   esac
   [ "${#SBMAGIC_INTERFACE}" -le 15 ] || die "invalid SBMAGIC_INTERFACE: Linux interface names must be 15 bytes or shorter"
 }
+

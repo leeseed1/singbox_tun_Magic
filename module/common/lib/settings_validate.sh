@@ -72,3 +72,4 @@ validate_settings() {
     die "SBMAGIC_UDP_NATIVE_OUTBOUND is required when SBMAGIC_UDP_NATIVE_MODE=$SBMAGIC_UDP_NATIVE_MODE"
   fi
 }
+

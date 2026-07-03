@@ -2,7 +2,7 @@ package main
 
 const whitelistSentinelUID = 4294967294
 
-func renderTunInbound(s settings, includePkgs, excludePkgs []string) map[string]any {
+func renderTunInbound(s settings, includePkgs, excludePkgs []string, includeUids, excludeUids []uint64) map[string]any {
 	addresses := []string{"172.19.0.1/30"}
 	if s.IPv6Mode != "off" {
 		addresses = append(addresses, "fdfe:dcba:9876::1/126")
@@ -23,10 +23,19 @@ func renderTunInbound(s settings, includePkgs, excludePkgs []string) map[string]
 		tun["endpoint_independent_nat"] = true
 	}
 	if s.PackageMode == "white" {
-		tun["include_uid"] = []uint64{whitelistSentinelUID}
-		tun["include_package"] = includePkgs
+		uids := []uint64{whitelistSentinelUID}
+		uids = append(uids, includeUids...)
+		tun["include_uid"] = uids
+		if len(includePkgs) > 0 {
+			tun["include_package"] = includePkgs
+		}
 	} else {
-		tun["exclude_package"] = excludePkgs
+		if len(excludePkgs) > 0 {
+			tun["exclude_package"] = excludePkgs
+		}
+		if len(excludeUids) > 0 {
+			tun["exclude_uid"] = excludeUids
+		}
 	}
 	return tun
 }

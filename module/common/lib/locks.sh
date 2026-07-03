@@ -52,3 +52,4 @@ acquire_watchdog_lock() {
 release_watchdog_lock() {
   release_lock_dir "$WATCHDOG_LOCK_DIR"
 }
+

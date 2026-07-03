@@ -60,3 +60,4 @@ ensure_api_env() {
   fi
   return 0
 }
+

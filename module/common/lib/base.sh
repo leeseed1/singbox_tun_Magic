@@ -32,3 +32,4 @@ current_epoch() {
   case "$now" in ''|*[!0-9]*) now=0 ;; esac
   echo "$now"
 }
+

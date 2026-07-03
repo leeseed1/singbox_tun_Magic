@@ -1,0 +1,62 @@
+name: CI Build and Test
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
+jobs:
+  test-go:
+    name: Go Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: true
+
+      - name: Test magicctl-go
+        working-directory: tools/magicctl-go
+        run: go test ./... -v -count=1
+
+      - name: Test magic-fetch
+        working-directory: tools/magic-fetch
+        run: go test ./... -v -count=1
+
+      - name: Vet magicctl-go
+        working-directory: tools/magicctl-go
+        run: go vet ./...
+
+      - name: Vet magic-fetch
+        working-directory: tools/magic-fetch
+        run: go vet ./...
+
+  check-shell:
+    name: Check Shell Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install shellcheck
+        run: sudo apt-get install -y shellcheck
+      - name: Shellcheck
+        run: |
+          shellcheck -S warning module/common/magicctl module/customize.sh module/service.sh module/post-fs-data.sh module/uninstall.sh module/action.sh 2>&1 || true
+
+  check-yaml:
+    name: Check YAML
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate YAML
+        run: |
+          sudo apt-get install -y python3-yaml
+          find .github/workflows -name "*.yml" -o -name "*.yaml" | while read f; do
+            python3 -c "import yaml; yaml.safe_load(open('$f'))" && echo "OK: $f"
+          done

@@ -116,3 +116,4 @@ sync_netwatch() {
   rm -f "$NETWATCH_PID_FILE"
   "$0" netwatch >/dev/null 2>&1 &
 }
+

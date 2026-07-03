@@ -54,6 +54,14 @@ func renderConfig(p paths) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	includeUids, err := readUIDListFile(p.uidsIncludeFile)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	excludeUids, err := readUIDListFile(p.uidsExcludeFile)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
 
 	ruleSetsUsed := s.ProxyRuleMode == "bypass-cn"
 	return map[string]any{
@@ -63,7 +71,7 @@ func renderConfig(p paths) (map[string]any, error) {
 			"timestamp": true,
 		},
 		"dns":          renderDNS(s, p, dnsDirect, ruleSetsUsed),
-		"inbounds":     []any{renderTunInbound(s, includePkgs, excludePkgs)},
+		"inbounds":     []any{renderTunInbound(s, includePkgs, excludePkgs, includeUids, excludeUids)},
 		"outbounds":    outbounds,
 		"route":        renderRoute(s, p, proxyPkgs, freeFlowPkgs, ruleSetsUsed),
 		"experimental": renderExperimental(s, p),

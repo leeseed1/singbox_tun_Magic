@@ -258,3 +258,4 @@ netwatch_cleanup() {
     rm -f "$NETWATCH_PID_FILE"
   fi
 }
+

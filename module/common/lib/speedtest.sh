@@ -11,3 +11,4 @@ speedtest() {
   SBMAGIC_DNS_LOCAL_SERVER="${SBMAGIC_DNS_LOCAL_SERVER:-}" \
     "$RENDERER" speedtest --data-dir "$DATA_DIR" --tag "$tag" --url "$url" --timeout-ms "$timeout_ms"
 }
+

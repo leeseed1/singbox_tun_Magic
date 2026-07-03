@@ -154,3 +154,4 @@ stop_init_service() {
   command -v setprop >/dev/null 2>&1 || return 0
   setprop ctl.stop netd_helper 2>/dev/null || true
 }
+
