@@ -13,7 +13,7 @@
 2. **TCP 快路径**:`auto_redirect` 只加速 IPv4 TCP。UDP、IPv6、HTTP/3 不走这条快路径。
 3. **DNS**:real-ip + `reverse_mapping=true` 保留域名路由能力;冷域名若走远程 DoH,耗时取决于代理链路。
 4. **守护**:`watchdog` 阻塞在子进程 `wait`, `netwatch` 阻塞在 `ip monitor`,没有固定轮询测速。
-5. **本地工具 DNS**:`magic-fetch` / `magicctl-go` 使用 Android libc resolver 构建,避免 Go 纯 resolver 在部分 Android 环境读到 `[::1]:53` 后域名解析失败。
+5. **本地工具 DNS**:`magic-fetch` / `magicctl-go` 在 Android 端使用字面量上游 DNS,避免系统 resolver 暴露 `[::1]:53` 时域名解析失败。
 
 ## 可能的耗电点
 

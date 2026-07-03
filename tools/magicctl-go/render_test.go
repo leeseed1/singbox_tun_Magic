@@ -267,6 +267,42 @@ func TestXHTTPXmuxDropsMaxConnectionsWhenConcurrencyIsSet(t *testing.T) {
 	}
 }
 
+func TestXHTTPXrayAliasesAreNormalized(t *testing.T) {
+	dir := testDataDir(t, map[string]string{
+		"outbounds.json": `[{"type":"selector","tag":"proxy","outbounds":["xhttp","direct"]},{"type":"vless","tag":"xhttp","server":"example.com","server_port":443,"uuid":"00000000-0000-0000-0000-000000000000","flow":"xtls-rprx-vision","tls":{"enabled":true,"alpn":["h2","http/1.1","h3"]},"transport":{"type":"xhttp","path":"/","xPaddingBytes":"10-100","noSSEHeader":false,"scMaxEachPostBytes":"1000000","scMinPostsIntervalMs":"50","scMaxBufferedPosts":80,"scStreamUpServerSecs":"20-80","serverMaxHeaderBytes":8192,"sessionIDKey":"X-Request-TraceId","sessionIDLength":"8-16","seqPlacement":"cookie","seqKey":"X-Request-Seq","enableXmux":true,"cMaxReuseTimes":"12","xmux":{"maxConcurrency":"16-32","maxConnections":6,"hMaxRequestTimes":"600-900","hMaxReusableSecs":"1800-3000","hKeepAlivePeriod":0}}},{"type":"direct","tag":"direct"},{"type":"direct","tag":"free-flow"}]`,
+	})
+
+	cfg, err := renderConfig(newPaths(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	outbound := findOutboundByTag(cfg["outbounds"].([]any), "xhttp")
+	if outbound["flow"] != "xtls-rprx-vision" {
+		t.Fatalf("vless flow should be preserved: %#v", outbound)
+	}
+	transport := outbound["transport"].(map[string]any)
+	for _, key := range []string{"xPaddingBytes", "sessionIDKey", "enableXmux", "maxConcurrency", "maxConnections", "cMaxReuseTimes"} {
+		if _, ok := transport[key]; ok {
+			t.Fatalf("legacy XHTTP key %s should be normalized: %#v", key, transport)
+		}
+	}
+	if transport["x_padding_bytes"] != "10-100" || transport["session_key"] != "X-Request-TraceId" {
+		t.Fatalf("missing normalized XHTTP fields: %#v", transport)
+	}
+	xmux := transport["xmux"].(map[string]any)
+	if xmux["max_concurrency"] != "16-32" || xmux["c_max_reuse_times"] != "12" {
+		t.Fatalf("missing normalized xmux fields: %#v", xmux)
+	}
+	for _, key := range []string{"maxConcurrency", "maxConnections", "hMaxRequestTimes"} {
+		if _, ok := xmux[key]; ok {
+			t.Fatalf("legacy xmux key %s should be normalized: %#v", key, xmux)
+		}
+	}
+	if _, ok := xmux["max_connections"]; ok {
+		t.Fatalf("max_connections must be dropped when max_concurrency is set: %#v", xmux)
+	}
+}
+
 func TestUDPNativeXHTTPWithoutH3Rejected(t *testing.T) {
 	dir := testDataDir(t, map[string]string{
 		"settings.env": strings.Join([]string{

@@ -276,10 +276,11 @@ func intValue(value any) int {
 func tcping(address string, attempts int, timeout time.Duration) (*tcpingSummary, error) {
 	values := []int{}
 	var lastErr error
+	dialer := tcpingDialer(timeout)
 	for i := 0; i < attempts; i++ {
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		start := time.Now()
-		conn, err := (&net.Dialer{Timeout: timeout}).DialContext(ctx, "tcp", address)
+		conn, err := dialer.DialContext(ctx, "tcp", address)
 		elapsed := int(math.Round(float64(time.Since(start).Microseconds()) / 1000))
 		cancel()
 		if err != nil {

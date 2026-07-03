@@ -1,15 +1,12 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
-	"sync/atomic"
 	"time"
 )
 
@@ -82,23 +79,6 @@ func main() {
 	if written > maxBodyBytes {
 		fmt.Fprintln(os.Stderr, "response too large")
 		os.Exit(1)
-	}
-}
-
-func dnsDialer() *net.Dialer {
-	var next uint32
-	servers := []string{"223.5.5.5:53", "1.1.1.1:53"}
-	resolver := &net.Resolver{
-		PreferGo: true,
-		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
-			d := net.Dialer{Timeout: 5 * time.Second}
-			idx := atomic.AddUint32(&next, 1)
-			return d.DialContext(ctx, "udp", servers[int(idx)%len(servers)])
-		},
-	}
-	return &net.Dialer{
-		Timeout:  10 * time.Second,
-		Resolver: resolver,
 	}
 }
 

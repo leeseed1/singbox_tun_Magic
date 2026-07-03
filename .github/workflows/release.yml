@@ -46,15 +46,15 @@ jobs:
       - name: Package modules
         run: |
           set -euo pipefail
-          python3 scripts/package-module.py --output "dist/XingPan.zip"
-          python3 scripts/package-module.py --abi arm64-v8a --output "dist/XingPan_arm64-v8a.zip"
-          python3 scripts/package-module.py --abi x86_64 --output "dist/XingPan_x86_64.zip"
+          python3 scripts/package-module.py --output "dist/星盘.zip"
+          python3 scripts/package-module.py --abi arm64-v8a --output "dist/星盘_arm64-v8a.zip"
+          python3 scripts/package-module.py --abi x86_64 --output "dist/星盘_x86_64.zip"
           python3 scripts/write-update-json.py \
             --repository "${{ github.repository }}" \
-            --zip-name "XingPan.zip"
-          test -f "dist/XingPan.zip"
-          test -f "dist/XingPan_arm64-v8a.zip"
-          test -f "dist/XingPan_x86_64.zip"
+            --zip-name "星盘.zip"
+          test -f "dist/星盘.zip"
+          test -f "dist/星盘_arm64-v8a.zip"
+          test -f "dist/星盘_x86_64.zip"
           test -f dist/update.json
           ls -lh dist/
 
@@ -92,25 +92,58 @@ jobs:
             --title "星盘 ${tag}" \
             --notes "" \
             --latest \
-            "dist/XingPan.zip#星盘.zip" \
-            "dist/XingPan_arm64-v8a.zip#星盘_arm64-v8a.zip" \
-            "dist/XingPan_x86_64.zip#星盘_x86_64.zip" \
+            "dist/星盘.zip" \
+            "dist/星盘_arm64-v8a.zip" \
+            "dist/星盘_x86_64.zip" \
             "dist/update.json"
 
           names="$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
-          echo "${names}" | grep -Fx "XingPan.zip"
-          echo "${names}" | grep -Fx "XingPan_arm64-v8a.zip"
-          echo "${names}" | grep -Fx "XingPan_x86_64.zip"
+          echo "${names}" | grep -Fx "星盘.zip"
+          echo "${names}" | grep -Fx "星盘_arm64-v8a.zip"
+          echo "${names}" | grep -Fx "星盘_x86_64.zip"
           echo "${names}" | grep -Fx "update.json"
-          gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json assets \
-            --jq '.assets[] | select(.name == "XingPan.zip" and .label == "星盘.zip") | .name' \
-            | grep -Fx "XingPan.zip"
-          gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json assets \
-            --jq '.assets[] | select(.name == "XingPan_arm64-v8a.zip" and .label == "星盘_arm64-v8a.zip") | .name' \
-            | grep -Fx "XingPan_arm64-v8a.zip"
-          gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json assets \
-            --jq '.assets[] | select(.name == "XingPan_x86_64.zip" and .label == "星盘_x86_64.zip") | .name' \
-            | grep -Fx "XingPan_x86_64.zip"
 
           gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${tag}" \
             --jq '.assets[] | {name, label, size}'
+
+      - name: Announce release to Telegram
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+
+          # Only the bot token is strictly required as a secret; the chat
+          # defaults to the public group. A missing token skips the
+          # announcement without failing the release (forks have no secret).
+          if [ -z "${TELEGRAM_BOT_TOKEN:-}" ]; then
+            echo "TELEGRAM_BOT_TOKEN not set; skipping Telegram announcement"
+            exit 0
+          fi
+          chat_id="${TELEGRAM_CHAT_ID:-@SingboxTunMagic}"
+
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            tag="${INPUT_TAG}"
+          else
+            tag="${GITHUB_REF_NAME}"
+          fi
+          release_url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}"
+
+          # Build the message with printf so newlines stay inside the indented
+          # YAML block scalar (literal line breaks at column 0 would end it).
+          text="$(printf '🚀 <b>星盘 %s</b> 已发布\n\n📦 通用包 / arm64-v8a / x86_64\n🔄 KernelSU · Magisk WebUI 内可直接更新\n\n🔗 %s' "${tag}" "${release_url}")"
+
+          http_code="$(curl -sS -o /tmp/tg_resp.json -w '%{http_code}' \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${chat_id}" \
+            --data-urlencode "text=${text}" \
+            --data-urlencode "parse_mode=HTML" \
+            --data-urlencode "disable_web_page_preview=false" || true)"
+          echo "Telegram API HTTP ${http_code}"
+          cat /tmp/tg_resp.json 2>/dev/null || true
+          echo
+          if [ "${http_code}" != "200" ]; then
+            echo "::warning::Telegram announcement failed (HTTP ${http_code}); release itself is unaffected"
+          fi

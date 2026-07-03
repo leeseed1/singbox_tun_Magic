@@ -311,7 +311,7 @@ IPv6 现在用四态配置收口:`auto`(默认)、`proxy`、`block`、`off`。`a
 - 解析在**页面 JS** 里完成(JS 自带 base64/URL/JSON 能力,比 sh 干净可靠),把分享链接转成 sing-box 原生 outbound,再 `config set outbounds` 写入。
 - 支持协议:`vmess` / `vless`(含 reality、flow、`encryption`、ws/grpc/http/xhttp 传输、uTLS 指纹)/ `trojan` / `ss`(SIP002 与旧版全 base64 两种写法,含 plugin)/ `hysteria2`(含 salamander obfs)/ `tuic` / `anytls`。
 - VLESS `encryption` 在导入阶段按当前 sing-box-extended 的 `mlkem768x25519plus.<native|xorpub|random>.<0rtt|1rtt>.<key...>` 规则做本地预校验,key 必须是 base64url 解码后 32 或 1184 字节;不符合时拒绝该节点并在 UI 显示具体原因,避免写出 `sing-box check` 必炸的配置。
-- VLESS XHTTP 导入按 sing-box-extended 的字段落盘:`type=xhttp` 会生成 `transport.type: "xhttp"`;`extra` 内仅导入客户端安全字段,例如 `xPadding*`、`noGRPCHeader`、`scMaxEachPostBytes`、`scMinPostsIntervalMs`、`session*`、`seq*`、`uplink*` 与 `xmux`。`noSSEHeader`、`scMaxBufferedPosts`、`scStreamUpServerSecs`、`serverMaxHeaderBytes` 等服务端专用字段会在分享链接导入时丢弃,避免把服务端流控/缓冲策略误写进客户端 outbound。未提供 `xPaddingBytes` 时默认写 `"100-1000"`,避免 extended 核心校验拒绝空 padding。XHTTP 不叠加 sing-box 通用 `multiplex`;需要并发复用时使用 XHTTP 自己的 `xmux`。导入器支持 `extra.xmux` 嵌套字段,也支持 `extra.enableXmux=true` 时写入保守默认:`max_concurrency: "4-8"`、`h_max_request_times: "80-120"`、`h_max_reusable_secs: "20-25"`。sing-box-extended 不允许 `xmux.max_connections` 与 `xmux.max_concurrency` 同时出现;导入/保存/渲染时若两者并存,保留 `max_concurrency` 并丢弃 `max_connections`。这个默认只减少并发短连接重复握手,不会掩盖上游 HTTP/2 长流被重置的问题。
+- VLESS XHTTP 导入按 sing-box-extended 的字段落盘:`type=xhttp` 会生成 `transport.type: "xhttp"`;`extra` 内的 Xray/v2rayN camelCase 字段会转为 sing-box 下划线字段,例如 `xPadding*`、`noGRPCHeader`、`noSSEHeader`、`scMaxEachPostBytes`、`scMinPostsIntervalMs`、`scMaxBufferedPosts`、`scStreamUpServerSecs`、`serverMaxHeaderBytes`、`sessionID*`、`seq*`、`uplink*` 与 `xmux`。未提供 `xPaddingBytes` 时默认写 `"100-1000"`,避免 extended 核心校验拒绝空 padding。XHTTP 不叠加 sing-box 通用 `multiplex`;需要并发复用时使用 XHTTP 自己的 `xmux`。导入器支持 `extra.xmux` 嵌套字段,也支持 `xmux` 字段平铺在 `extra` 根部。`extra.enableXmux=true` 只作为开关提示,不会自作主张补默认复用参数;必须遵守导入配置。sing-box-extended 不允许 `xmux.max_connections` 与 `xmux.max_concurrency` 同时出现;导入/保存/渲染时若两者并存,保留 `max_concurrency` 并丢弃 `max_connections`。
 - 支持**订阅链接/导出配置**:WebUI 调模块自带 `magic-fetch` 拉取 URL(UA 用 `v2rayN/...` 以拿到通用的 base64 分享链接列表),再按行解析。缺少 `magic-fetch` 视为安装不完整,不再退回 curl/wget/nc 这类设备环境不稳定的后端。订阅正文是单段 base64 时自动解码;也可直接粘贴 sing-box JSON/outbounds 导出。
 - 不支持 Clash YAML 订阅(需 YAML 解析器,暂不引入);这类订阅请先转换成分享链接列表或 sing-box outbounds JSON。
 - 写入方式两种:**替换**(整体替换节点)/ **追加**(保留已有节点再并入,同名自动改名 `-2`/`-3`…)。组装结果 = `selector(proxy)` + `urltest(auto)` + 各节点 + `direct`,但 `proxy.default` 指向第一个真实节点,`auto` 只作为可手动选择的自动测速出口,避免空测速历史或坏首节点把新连接拖进长 TCP 超时。自动测速默认 `interval=10m`、`tolerance=100`,偏向移动端省电和减少节点抖动。导入后会立刻做 `outbounds` 语义校验(`proxy/direct` 必需、tag 不重复、selector/urltest 引用必须存在)和整配置 `check`,通过后仍需点"应用并重启"。
@@ -330,7 +330,7 @@ IPv6 现在用四态配置收口:`auto`(默认)、`proxy`、`block`、`off`。`a
 > 设计:几乎所有 sing-box/per-app 参数都经 `settings.env` + WebUI 表单设置,模块不硬编码。改完点"应用并重启"生效(`magicctl reload`:先渲染/check,通过后重启;失败保持原进程)。
 
 ### 9.1 节点 / 上游(协议无关)
-- **分享链接/订阅/sing-box JSON 导入**(vmess/vless/trojan/ss/hysteria2/tuic/anytls,见 §8.4;VLESS 支持 sing-box-extended 的 XHTTP/encryption)——对标 v2rayN 的导入,无需手写 JSON;节点名/路径等文本按 UTF-8 解码,并对老中文订阅尝试 GB18030 兜底
+- **分享链接/订阅/sing-box JSON/Xray 入站 JSON 导入**(vmess/vless/trojan/ss/hysteria2/tuic/anytls,见 §8.4;VLESS 支持 sing-box-extended 的 XHTTP/encryption)——对标 v2rayN 的导入,无需手写 JSON;节点名/路径等文本按 UTF-8 解码,并对老中文订阅尝试 GB18030 兜底
 - 协议类型(VLESS/VMess/Trojan/Shadowsocks/Hysteria2/TUIC/AnyTLS… 由 sing-box 支持的全集),编辑 `outbounds.json`
 - 服务器地址、端口、UUID/密码等凭据
 - 传输层(TCP/WS/gRPC/HTTPUpgrade/HTTP2/XHTTP…)及其参数

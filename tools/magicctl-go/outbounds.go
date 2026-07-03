@@ -62,12 +62,95 @@ func normalizeXHTTPOutbound(outbound map[string]any) {
 	if stringValue(transport["type"]) != "xhttp" {
 		return
 	}
+	normalizeXHTTPTransportAliases(transport)
 	xmux, _ := transport["xmux"].(map[string]any)
 	if xmux == nil {
 		return
 	}
 	normalizeXmuxExclusivePair(xmux, "max_concurrency", "max_connections")
-	normalizeXmuxExclusivePair(xmux, "maxConcurrency", "maxConnections")
+}
+
+type fieldAlias struct {
+	from string
+	to   string
+}
+
+var xhttpTransportAliases = []fieldAlias{
+	{"xPaddingBytes", "x_padding_bytes"},
+	{"xPaddingObfsMode", "x_padding_obfs_mode"},
+	{"xPaddingKey", "x_padding_key"},
+	{"xPaddingHeader", "x_padding_header"},
+	{"xPaddingPlacement", "x_padding_placement"},
+	{"xPaddingMethod", "x_padding_method"},
+	{"noGRPCHeader", "no_grpc_header"},
+	{"noSSEHeader", "no_sse_header"},
+	{"scMaxEachPostBytes", "sc_max_each_post_bytes"},
+	{"scMinPostsIntervalMs", "sc_min_posts_interval_ms"},
+	{"scMaxBufferedPosts", "sc_max_buffered_posts"},
+	{"scStreamUpServerSecs", "sc_stream_up_server_secs"},
+	{"serverMaxHeaderBytes", "server_max_header_bytes"},
+	{"uplinkHTTPMethod", "uplink_http_method"},
+	{"uplinkChunkSize", "uplink_chunk_size"},
+	{"uplinkDataPlacement", "uplink_data_placement"},
+	{"uplinkDataKey", "uplink_data_key"},
+	{"sessionPlacement", "session_placement"},
+	{"sessionKey", "session_key"},
+	{"sessionIDPlacement", "session_placement"},
+	{"sessionIDKey", "session_key"},
+	{"sessionIDTable", "session_id_table"},
+	{"sessionIDLength", "session_id_length"},
+	{"seqPlacement", "seq_placement"},
+	{"seqKey", "seq_key"},
+	{"congestionController", "congestion_controller"},
+}
+
+var xhttpXmuxAliases = []fieldAlias{
+	{"maxConcurrency", "max_concurrency"},
+	{"maxConnections", "max_connections"},
+	{"cMaxReuseTimes", "c_max_reuse_times"},
+	{"hMaxRequestTimes", "h_max_request_times"},
+	{"hMaxReusableSecs", "h_max_reusable_secs"},
+	{"hKeepAlivePeriod", "h_keep_alive_period"},
+}
+
+func normalizeXHTTPTransportAliases(transport map[string]any) {
+	normalizeMappedFields(transport, xhttpTransportAliases)
+	normalizeXHTTPRootXmux(transport)
+}
+
+func normalizeXHTTPRootXmux(transport map[string]any) {
+	xmux, _ := transport["xmux"].(map[string]any)
+	if xmux != nil {
+		normalizeMappedFields(xmux, xhttpXmuxAliases)
+	}
+	for _, alias := range xhttpXmuxAliases {
+		value, exists := transport[alias.from]
+		if !exists {
+			continue
+		}
+		if xmux == nil {
+			xmux = map[string]any{}
+			transport["xmux"] = xmux
+		}
+		if _, hasTarget := xmux[alias.to]; !hasTarget {
+			xmux[alias.to] = value
+		}
+		delete(transport, alias.from)
+	}
+	delete(transport, "enableXmux")
+}
+
+func normalizeMappedFields(target map[string]any, aliases []fieldAlias) {
+	for _, alias := range aliases {
+		if _, exists := target[alias.to]; exists {
+			delete(target, alias.from)
+			continue
+		}
+		if value, exists := target[alias.from]; exists {
+			target[alias.to] = value
+			delete(target, alias.from)
+		}
+	}
 }
 
 func normalizeXmuxExclusivePair(xmux map[string]any, concurrencyKey, connectionsKey string) {

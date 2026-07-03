@@ -115,6 +115,7 @@
     padding: 9px 16px; font-size: 13px; font-weight: 600; cursor: pointer;
     transition: filter .12s, transform .05s;
   }
+  a.btn { text-decoration: none; display: inline-flex; align-items: center; }
   .btn:active { transform: scale(.97); }
   .btn:hover { filter: brightness(1.08); }
   .btn.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
@@ -364,7 +365,7 @@
     <div class="card">
       <div class="card-head">
         <h2>导入节点</h2>
-        <p>兼容分享链接、base64 订阅正文、sing-box JSON/outbounds 导出,支持 UTF-8 中文/emoji 节点名,自动转换成 sing-box 出站并写入下方 outbounds.json。支持 vmess / vless / trojan / ss / hysteria2 / tuic / anytls,以及 sing-box-extended 的 XHTTP。</p>
+        <p>兼容分享链接、base64 订阅正文、sing-box JSON/outbounds 导出、Xray 入站 JSON,支持 UTF-8 中文/emoji 节点名,自动转换成 sing-box 出站并写入下方 outbounds.json。支持 vmess / vless / trojan / ss / hysteria2 / tuic / anytls,以及 sing-box-extended 的 XHTTP。</p>
       </div>
       <textarea id="import-text" spellcheck="false" placeholder="粘贴分享链接(可多行)、base64 订阅正文、sing-box JSON/outbounds;或粘贴单个订阅链接(http/https),用右侧“拉取订阅”导入"></textarea>
       <div class="field-row">
@@ -512,6 +513,18 @@
 
     <div class="group-title">维护</div>
     <div class="card" id="group-maint"></div>
+
+    <div class="group-title">社区</div>
+    <div class="card">
+      <div class="card-head">
+        <h2>交流与反馈</h2>
+        <p>加入 Telegram 群组获取更新公告、反馈问题与讨论。</p>
+      </div>
+      <div class="actions">
+        <a class="btn" href="https://t.me/SingboxTunMagic" target="_blank" rel="noopener noreferrer">Telegram 群组</a>
+        <a class="btn ghost" href="https://github.com/XUANJI233/singbox_tun_Magic" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+      </div>
+    </div>
 
   </section>
 
@@ -1583,9 +1596,6 @@ function copyMappedFields(source, target, mapping) {
     if (Object.prototype.hasOwnProperty.call(source, from)) setIfPresent(target, to, source[from]);
   });
 }
-// Only copy client-side XHTTP options into outbounds. Some v2rayN/Xray links
-// carry server-only knobs in extra; accepting them in client config passes
-// schema checks but can create confusing reconnect/stream behavior.
 const XHTTP_CLIENT_EXTRA_FIELD_MAP = [
   ["xPaddingBytes", "x_padding_bytes"],
   ["xPaddingObfsMode", "x_padding_obfs_mode"],
@@ -1594,14 +1604,20 @@ const XHTTP_CLIENT_EXTRA_FIELD_MAP = [
   ["xPaddingPlacement", "x_padding_placement"],
   ["xPaddingMethod", "x_padding_method"],
   ["noGRPCHeader", "no_grpc_header"],
+  ["noSSEHeader", "no_sse_header"],
   ["scMaxEachPostBytes", "sc_max_each_post_bytes"],
   ["scMinPostsIntervalMs", "sc_min_posts_interval_ms"],
+  ["scMaxBufferedPosts", "sc_max_buffered_posts"],
+  ["scStreamUpServerSecs", "sc_stream_up_server_secs"],
+  ["serverMaxHeaderBytes", "server_max_header_bytes"],
   ["uplinkHTTPMethod", "uplink_http_method"],
   ["uplinkChunkSize", "uplink_chunk_size"],
   ["uplinkDataPlacement", "uplink_data_placement"],
   ["uplinkDataKey", "uplink_data_key"],
   ["sessionPlacement", "session_placement"],
   ["sessionKey", "session_key"],
+  ["sessionIDPlacement", "session_placement"],
+  ["sessionIDKey", "session_key"],
   ["seqPlacement", "seq_placement"],
   ["seqKey", "seq_key"],
   ["sessionIDTable", "session_id_table"],
@@ -1617,16 +1633,6 @@ const XHTTP_XMUX_FIELD_MAP = [
   ["hMaxReusableSecs", "h_max_reusable_secs"],
   ["hKeepAlivePeriod", "h_keep_alive_period"],
 ];
-const XHTTP_DEFAULT_XMUX = {
-  max_concurrency: "4-8",
-  h_max_request_times: "80-120",
-  h_max_reusable_secs: "20-25",
-};
-
-function defaultXhttpXmux() {
-  return { ...XHTTP_DEFAULT_XMUX };
-}
-
 function normalizeXhttpXmux(xmux) {
   if (!xmux || typeof xmux !== "object" || Array.isArray(xmux)) return xmux;
   if (Object.prototype.hasOwnProperty.call(xmux, "max_concurrency")) delete xmux.max_connections;
@@ -1641,7 +1647,7 @@ function xhttpXmuxFromExtra(extra) {
   }
   copyMappedFields(extra, xmux, XHTTP_XMUX_FIELD_MAP);
   if (Object.keys(xmux).length) return normalizeXhttpXmux(xmux);
-  return truthy(extra.enableXmux) ? defaultXhttpXmux() : null;
+  return null;
 }
 
 function normalizeOutboundForSave(outbound) {
@@ -1667,15 +1673,14 @@ function vmessTransport(net, host, path) {
   if (net === "h2" || net === "http") return { type: "http", ...(host ? { host: [host] } : {}), path: path || "/" };
   return null;
 }
-function xhttpTransport(params, host) {
-  const extra = parseJsonObject(params.extra, "xhttp extra");
+function buildXhttpTransport(extra, host, path, mode, authority) {
   const transport = {
     type: "xhttp",
-    mode: params.mode || extra.mode || "auto",
-    path: params.path ? dec(params.path) : (extra.path || "/"),
+    mode: mode || extra.mode || "auto",
+    path: path || extra.path || "/",
     x_padding_bytes: "100-1000",
   };
-  setIfPresent(transport, "host", host || params.authority || extra.host);
+  setIfPresent(transport, "host", host || authority || extra.host);
   copyMappedFields(extra, transport, XHTTP_CLIENT_EXTRA_FIELD_MAP);
   if (extra.headers && typeof extra.headers === "object" && !Array.isArray(extra.headers)) {
     const headers = {};
@@ -1687,6 +1692,11 @@ function xhttpTransport(params, host) {
   const xmux = xhttpXmuxFromExtra(extra);
   if (xmux) transport.xmux = xmux;
   return transport;
+}
+function xhttpTransport(params, host) {
+  const extra = parseJsonObject(params.extra, "xhttp extra");
+  const path = params.path ? dec(params.path) : (extra.path || "/");
+  return buildXhttpTransport(extra, host, path, params.mode || extra.mode, params.authority);
 }
 function parseVmess(line) {
   const j = JSON.parse(b64ToStr(line.slice(8)));
@@ -1816,16 +1826,128 @@ function parseLink(line) {
 
 const SPECIAL_OUT = ["selector", "urltest", "direct", "block", "dns"];
 const PROXY_MANAGED_TAGS = new Set(["proxy", "auto", "direct"]);
+function xrayInboundList(data) {
+  if (Array.isArray(data)) return data;
+  if (data && Array.isArray(data.inbounds)) return data.inbounds;
+  return data && typeof data === "object" ? [data] : [];
+}
+
+function xrayInboundClients(inbound) {
+  const clients = inbound && inbound.settings && Array.isArray(inbound.settings.clients) ? inbound.settings.clients : [];
+  return clients.filter(c => c && c.id);
+}
+
+function xrayInboundServer(inbound, xhttp, tlsSettings) {
+  return String(
+    (xhttp && xhttp.host) ||
+    (tlsSettings && tlsSettings.serverName) ||
+    (inbound && inbound.address) ||
+    ""
+  ).trim();
+}
+
+function xrayInboundTLS(streamSettings, server) {
+  if (String(streamSettings.security || "").toLowerCase() !== "tls") return null;
+  const tlsSettings = streamSettings.tlsSettings || {};
+  const tls = { enabled: true, server_name: tlsSettings.serverName || server, insecure: false };
+  if (Array.isArray(tlsSettings.alpn)) {
+    const alpn = tlsSettings.alpn.map(v => String(v).trim()).filter(Boolean);
+    if (alpn.length) tls.alpn = alpn;
+  }
+  const fingerprint = tlsSettings.settings && tlsSettings.settings.fingerprint;
+  if (fingerprint) tls.utls = { enabled: true, fingerprint: String(fingerprint) };
+  return tls;
+}
+
+function parseXrayVlessInbound(inbound) {
+  if (!inbound || String(inbound.protocol || "").toLowerCase() !== "vless") return [];
+  const streamSettings = inbound.streamSettings || {};
+  const xhttp = streamSettings.xhttpSettings || {};
+  const tlsSettings = streamSettings.tlsSettings || {};
+  const network = String(streamSettings.network || "tcp").toLowerCase();
+  const server = xrayInboundServer(inbound, xhttp, tlsSettings);
+  const port = Number(inbound.port || 443);
+  if (!server || !port) return [];
+
+  return xrayInboundClients(inbound).map(client => {
+    const tag = String(client.email || inbound.tag || `${server}:${port}`).trim() || `${server}:${port}`;
+    const outbound = {
+      type: "vless",
+      tag,
+      server,
+      server_port: port,
+      uuid: client.id,
+      packet_encoding: "xudp",
+    };
+    if (client.flow) outbound.flow = client.flow;
+    const encryption = inbound.settings && inbound.settings.encryption;
+    if (encryption) outbound.encryption = normalizeVlessEncryption(encryption);
+    const tls = xrayInboundTLS(streamSettings, server);
+    if (tls) outbound.tls = tls;
+    if (network === "xhttp") outbound.transport = buildXhttpTransport(xhttp, xhttp.host || "", xhttp.path || "/", xhttp.mode, "");
+    return outbound;
+  });
+}
+
+function extractXrayInboundOutbounds(data) {
+  return xrayInboundList(data).flatMap(parseXrayVlessInbound);
+}
+
+function jsonValueEnd(text, start) {
+  const open = text[start];
+  const close = open === "{" ? "}" : "]";
+  const stack = [close];
+  let inString = false;
+  let escaped = false;
+  for (let i = start + 1; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === "\"") inString = false;
+      continue;
+    }
+    if (ch === "\"") {
+      inString = true;
+    } else if (ch === "{" || ch === "[") {
+      stack.push(ch === "{" ? "}" : "]");
+    } else if (ch === "}" || ch === "]") {
+      if (ch !== stack.pop()) return -1;
+      if (!stack.length) return i;
+    }
+  }
+  return -1;
+}
+
+function parseJsonLikeText(text) {
+  const raw = normalizeImportText(text);
+  try { return JSON.parse(raw); } catch (firstError) {
+    const objectStart = raw.indexOf("{");
+    const arrayStart = raw.indexOf("[");
+    const starts = [objectStart, arrayStart].filter(i => i >= 0).sort((a, b) => a - b);
+    for (const start of starts) {
+      const end = jsonValueEnd(raw, start);
+      if (end > start) {
+        try { return JSON.parse(raw.slice(start, end + 1)); } catch (e) {}
+      }
+    }
+    throw firstError;
+  }
+}
+
 function extractExportedOutbounds(text) {
   try {
-    const data = JSON.parse(text);
+    const data = parseJsonLikeText(text);
     const arr = Array.isArray(data) ? data : (data && Array.isArray(data.outbounds) ? data.outbounds : null);
-    if (!arr) return [];
-    return arr.filter(o => o && o.type && o.tag && !SPECIAL_OUT.includes(o.type))
+    if (arr) {
+      const exported = arr.filter(o => o && o.type && o.tag && !SPECIAL_OUT.includes(o.type))
       .map(o => {
         normalizeOutboundForSave(o);
         return o;
       });
+      if (exported.length) return exported;
+    }
+    return extractXrayInboundOutbounds(data);
   } catch (e) {
     return [];
   }
