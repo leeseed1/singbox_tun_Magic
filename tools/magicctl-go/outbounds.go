@@ -7,6 +7,7 @@ import (
 )
 
 func prepareOutbounds(s *settings, outbounds []any) ([]any, error) {
+	normalizeOutbounds(outbounds)
 	if s.UDPNativeMode == "off" {
 		return outbounds, nil
 	}
@@ -44,6 +45,38 @@ func findOutboundByTag(outbounds []any, tag string) map[string]any {
 		return outbound
 	}
 	return nil
+}
+
+func normalizeOutbounds(outbounds []any) {
+	for _, raw := range outbounds {
+		outbound, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		normalizeXHTTPOutbound(outbound)
+	}
+}
+
+func normalizeXHTTPOutbound(outbound map[string]any) {
+	transport, _ := outbound["transport"].(map[string]any)
+	if stringValue(transport["type"]) != "xhttp" {
+		return
+	}
+	xmux, _ := transport["xmux"].(map[string]any)
+	if xmux == nil {
+		return
+	}
+	normalizeXmuxExclusivePair(xmux, "max_concurrency", "max_connections")
+	normalizeXmuxExclusivePair(xmux, "maxConcurrency", "maxConnections")
+}
+
+func normalizeXmuxExclusivePair(xmux map[string]any, concurrencyKey, connectionsKey string) {
+	if _, hasConcurrency := xmux[concurrencyKey]; !hasConcurrency {
+		return
+	}
+	if _, hasConnections := xmux[connectionsKey]; hasConnections {
+		delete(xmux, connectionsKey)
+	}
 }
 
 func isUDPNativeOutbound(outbound map[string]any) bool {
@@ -107,6 +140,7 @@ func cloneOutbound(outbound map[string]any) (map[string]any, error) {
 	if err := json.Unmarshal(data, &clone); err != nil {
 		return nil, err
 	}
+	normalizeXHTTPOutbound(clone)
 	return clone, nil
 }
 

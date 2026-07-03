@@ -8,7 +8,10 @@ start_service_locked() {
     echo "module disabled in $SETTINGS_FILE"
     return 0
   fi
+  rm -f "$IDLESLEEP_PARK_FILE"
   if pid_alive; then
+    remove_idle_sleep_firewall
+    sync_idlesleep
     echo "sing-box already running: $(cat "$PID_FILE")"
     return 0
   fi
@@ -36,8 +39,10 @@ start_service_locked() {
   if ! wait_for_runtime_ready; then
     log "sing-box pid=$child_pid started but API/TUN not ready yet"
   fi
+  remove_idle_sleep_firewall
   [ "$SBMAGIC_MONITOR_CHILD" = "true" ] || ensure_watchdog
   sync_netwatch
+  sync_idlesleep
   status
 }
 
@@ -47,6 +52,7 @@ start_service() {
     echo "module disabled in $SETTINGS_FILE"
     return 0
   fi
+  rm -f "$IDLESLEEP_PARK_FILE"
   if [ "$SBMAGIC_WATCHDOG" = "true" ] && [ "$SBMAGIC_MONITOR_CHILD" != "true" ]; then
     ensure_watchdog
     if wait_for_service_start; then
@@ -67,6 +73,7 @@ start_service() {
 
 restart_service() {
   load_settings
+  rm -f "$IDLESLEEP_PARK_FILE"
   if [ "$SBMAGIC_WATCHDOG" = "true" ] && [ "$SBMAGIC_MONITOR_CHILD" != "true" ] && watchdog_alive; then
     : > "$SUPERVISOR_RESTART_FILE"
     stop_service

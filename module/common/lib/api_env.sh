@@ -55,5 +55,8 @@ ensure_api_env() {
       SBMAGIC_API_PORT="$configured_port"
       ;;
   esac
-  $rewrite_api_env && write_api_env
+  if [ "$rewrite_api_env" = "true" ]; then
+    write_api_env || return 1
+  fi
+  return 0
 }

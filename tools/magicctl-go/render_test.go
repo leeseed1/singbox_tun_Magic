@@ -247,6 +247,26 @@ func TestUDPNativeXHTTPAllowsH3FirstWithH2Fallback(t *testing.T) {
 	}
 }
 
+func TestXHTTPXmuxDropsMaxConnectionsWhenConcurrencyIsSet(t *testing.T) {
+	dir := testDataDir(t, map[string]string{
+		"outbounds.json": `[{"type":"selector","tag":"proxy","outbounds":["xhttp","direct"]},{"type":"vless","tag":"xhttp","server":"example.com","server_port":443,"uuid":"00000000-0000-0000-0000-000000000000","tls":{"enabled":true,"alpn":["h2"]},"transport":{"type":"xhttp","path":"/","x_padding_bytes":"100-1000","xmux":{"max_concurrency":"4-8","max_connections":"2","h_max_request_times":"80-120"}}},{"type":"direct","tag":"direct"},{"type":"direct","tag":"free-flow"}]`,
+	})
+
+	cfg, err := renderConfig(newPaths(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	outbound := findOutboundByTag(cfg["outbounds"].([]any), "xhttp")
+	transport := outbound["transport"].(map[string]any)
+	xmux := transport["xmux"].(map[string]any)
+	if xmux["max_concurrency"] != "4-8" {
+		t.Fatalf("max_concurrency should be kept: %#v", xmux)
+	}
+	if _, ok := xmux["max_connections"]; ok {
+		t.Fatalf("max_connections must be dropped when max_concurrency is set: %#v", xmux)
+	}
+}
+
 func TestUDPNativeXHTTPWithoutH3Rejected(t *testing.T) {
 	dir := testDataDir(t, map[string]string{
 		"settings.env": strings.Join([]string{

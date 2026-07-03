@@ -8,6 +8,8 @@ validate_settings() {
   json_bool "$SBMAGIC_WATCHDOG" >/dev/null
   json_bool "$SBMAGIC_NETWORK_WATCH" >/dev/null
   json_bool "$SBMAGIC_NETWORK_CHANGE_FLUSH" >/dev/null
+  json_bool "$SBMAGIC_IDLE_SLEEP" >/dev/null
+  json_bool "$SBMAGIC_IDLE_SLEEP_BLOCK_WHITELIST" >/dev/null
   json_bool "$SBMAGIC_IPV6" >/dev/null
   json_bool "$SBMAGIC_AUTO_ROUTE" >/dev/null
   json_bool "$SBMAGIC_AUTO_REDIRECT" >/dev/null
@@ -26,6 +28,8 @@ validate_settings() {
   validate_uint_range "$SBMAGIC_NETWORK_HEALTH_RETRIES" SBMAGIC_NETWORK_HEALTH_RETRIES 1 10
   validate_uint_range "$SBMAGIC_NETWORK_HEALTH_RETRY_DELAY" SBMAGIC_NETWORK_HEALTH_RETRY_DELAY 0 30
   validate_uint_range "$SBMAGIC_NETWORK_OWN_TUN_GRACE" SBMAGIC_NETWORK_OWN_TUN_GRACE 0 120
+  validate_uint_range "$SBMAGIC_IDLE_SLEEP_IDLE_SECONDS" SBMAGIC_IDLE_SLEEP_IDLE_SECONDS 60 86400
+  validate_uint_range "$SBMAGIC_IDLE_SLEEP_SCAN_INTERVAL" SBMAGIC_IDLE_SLEEP_SCAN_INTERVAL 10 3600
   validate_uint_range "$SBMAGIC_MTU" SBMAGIC_MTU 1200 9000
   validate_int_range "$SBMAGIC_OOM_SCORE_ADJ" SBMAGIC_OOM_SCORE_ADJ -1000 1000
   validate_one_of "$SBMAGIC_STACK" SBMAGIC_STACK gvisor system mixed

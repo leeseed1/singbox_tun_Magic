@@ -32,6 +32,12 @@ PROCESS_FILE="$RUNTIME_DIR/process.path"
 WATCHDOG_PID_FILE="$RUNTIME_DIR/watchdog.pid"
 NETWATCH_PID_FILE="$RUNTIME_DIR/netwatch.pid"
 NETWATCH_MONITOR_PID_FILE="$RUNTIME_DIR/netwatch.monitor.pid"
+IDLESLEEP_PID_FILE="$RUNTIME_DIR/idlesleep.pid"
+IDLESLEEP_STATE_FILE="$RUNTIME_DIR/idlesleep.state"
+IDLESLEEP_BLOCK_FILE="$RUNTIME_DIR/idlesleep.blocked"
+IDLESLEEP_PARK_FILE="$RUNTIME_DIR/idlesleep.park"
+IDLESLEEP_UIDS_FILE="$RUNTIME_DIR/idlesleep.uids"
+IDLESLEEP_UIDS_SIG_FILE="$RUNTIME_DIR/idlesleep.uids.sig"
 NETWATCH_IGNORE_UNTIL_FILE="$RUNTIME_DIR/netwatch.ignore-until"
 NETWATCH_IGNORE_LOGGED_FILE="$RUNTIME_DIR/netwatch.ignore-logged"
 NETWATCH_IPV6_ADDR_STATE_FILE="$RUNTIME_DIR/netwatch.ipv6-addrs"
@@ -69,7 +75,7 @@ for lib in \
   base settings_defaults settings_runtime validators settings_validate process \
   firewall packages rulesets ipv6 api_env render locks service_start service_stop \
   service_reload status api health netwatch supervisor tcp_tuning config_files \
-  config_per_app init; do
+  config_per_app init speedtest idlesleep; do
   lib_file="$LIB_DIR/$lib.sh"
   if [ ! -f "$lib_file" ]; then
     echo "ERROR: magicctl library missing: $lib_file" >&2
@@ -98,6 +104,7 @@ Commands:
   rollback             Stop, restore last-good config, and start it directly
   recover              Check local health and recover stale runtime connections
   api METHOD PATH [JSON]
+  speedtest [TAG] [URL] [TIMEOUT_MS]
   fetch URL              Fetch a subscription URL and print the body
   ruleset-refresh        Download local rule-sets and safe-reload when active
   config get KEY        Print a config file (settings|outbounds|exclude|include|proxy-packages|free-flow-packages|dns-direct)
@@ -109,6 +116,7 @@ Commands:
   applist [user|system]  List installed apps as "package\tlabel\tuser|system"
   watchdog             Event-driven supervisor with crash-loop guard
   netwatch             Event-driven network change monitor
+  idlesleep            Beta idle sleep monitor
   initd                Entry point for Android init service
 EOF
 }
@@ -132,6 +140,7 @@ case "$cmd" in
   rollback) rollback_service ;;
   recover) recover_service ;;
   api) api_call "$1" "$2" "$3" ;;
+  speedtest) speedtest "$1" "$2" "$3" ;;
   fetch) fetch_url "$1" ;;
   ruleset-refresh|geoupdate) ruleset_refresh ;;
   config)
@@ -151,6 +160,7 @@ case "$cmd" in
   promote-last-good) promote_last_good_after "$1" "$2" "$3" ;;
   watchdog) watchdog ;;
   netwatch) netwatch ;;
+  idlesleep) idlesleep ;;
   initd) initd ;;
   ""|-h|--help|help) usage ;;
   *) usage; exit 1 ;;

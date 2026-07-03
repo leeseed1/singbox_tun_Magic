@@ -95,6 +95,24 @@ supervisor_rollback_child() {
   return "$rc"
 }
 
+watchdog_park_if_requested() {
+  [ -f "$IDLESLEEP_PARK_FILE" ] || return 1
+  log "watchdog parked by idle sleep"
+  echo 0 > "$FAIL_COUNT_FILE" 2>/dev/null
+  while [ -f "$IDLESLEEP_PARK_FILE" ]; do
+    load_settings_values
+    if [ "$SBMAGIC_ENABLED" != "true" ] || [ "$SBMAGIC_IDLE_SLEEP" != "true" ]; then
+      rm -f "$IDLESLEEP_PARK_FILE"
+      break
+    fi
+    if ! idlesleep_alive; then
+      sync_idlesleep
+    fi
+    sleep 5
+  done
+  return 0
+}
+
 watchdog() {
   echo $$ > "$WATCHDOG_PID_FILE"
   SUPERVISOR_OWNED_PID=""
@@ -151,6 +169,10 @@ watchdog() {
 
     rm -f "$PID_FILE" "$PROCESS_FILE"
     remove_api_firewall
+
+    if watchdog_park_if_requested; then
+      continue
+    fi
 
     if [ -f "$SUPERVISOR_ROLLBACK_FILE" ]; then
       rm -f "$SUPERVISOR_ROLLBACK_FILE"

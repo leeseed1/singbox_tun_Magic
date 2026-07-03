@@ -119,6 +119,21 @@ status() {
   else
     echo "network_watch_running=false"
   fi
+  echo "idle_sleep=$SBMAGIC_IDLE_SLEEP"
+  echo "idle_sleep_block_whitelist=$SBMAGIC_IDLE_SLEEP_BLOCK_WHITELIST"
+  echo "idle_sleep_idle_seconds=$SBMAGIC_IDLE_SLEEP_IDLE_SECONDS"
+  echo "idle_sleep_scan_interval=$SBMAGIC_IDLE_SLEEP_SCAN_INTERVAL"
+  if idlesleep_alive; then
+    echo "idle_sleep_running=true"
+  else
+    echo "idle_sleep_running=false"
+  fi
+  echo "idle_sleep_state=$(idlesleep_state)"
+  if [ -f "$IDLESLEEP_BLOCK_FILE" ]; then
+    echo "idle_sleep_block_active=true"
+  else
+    echo "idle_sleep_block_active=false"
+  fi
   echo "oom_protect=$SBMAGIC_OOM_PROTECT"
   echo "oom_score_adj=$SBMAGIC_OOM_SCORE_ADJ"
   if pid_alive; then

@@ -98,6 +98,7 @@
   .field-hint { color: var(--muted); font-size: 11.5px; margin-top: 3px; line-height: 1.45; }
   .field-hint.warn { color: var(--warn); }
   .field-control { flex: none; padding-top: 1px; }
+  .field-control #speedtest-url { width: 280px; }
 
   input[type=text], input[type=number], select, textarea {
     background: #0a0c11; border: 1px solid var(--border); color: var(--text);
@@ -331,6 +332,31 @@
         </div>
         <div class="actions">
           <button class="btn secondary" id="btn-node-load">加载当前节点</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>节点测速</h2>
+        <p>TCP 连接测节点入口,真延迟走当前出站请求。</p>
+      </div>
+      <div class="field-row">
+        <div class="field-main">
+          <label>测试地址</label>
+          <div class="field-hint">默认使用 gstatic 204。</div>
+        </div>
+        <div class="field-control">
+          <input type="text" id="speedtest-url" value="https://www.gstatic.com/generate_204" />
+        </div>
+      </div>
+      <div class="kv-list" id="speedtest-kv"></div>
+      <div class="actions split">
+        <div class="actions">
+          <span class="field-hint" id="speedtest-status"></span>
+        </div>
+        <div class="actions">
+          <button class="btn secondary" id="btn-node-speedtest">测速当前出口</button>
         </div>
       </div>
     </div>
@@ -783,6 +809,8 @@ const KV_LABELS = {
   watchdog: "进程托管", watchdog_running: "托管运行中", watchdog_mode: "托管模式",
   network_watch: "网络事件监听", network_watch_running: "网络监听运行中", network_change_flush: "切换网络断开旧连接", network_recovery_cooldown: "网络恢复冷却",
   network_settle_delay: "变化后等待", network_health_retries: "检查次数", network_health_retry_delay: "检查间隔", network_own_tun_grace: "TUN 重建忽略",
+  idle_sleep: "空闲休眠", idle_sleep_block_whitelist: "休眠阻断白名单", idle_sleep_idle_seconds: "休眠等待", idle_sleep_scan_interval: "休眠检查间隔",
+  idle_sleep_running: "休眠监听运行中", idle_sleep_state: "休眠状态", idle_sleep_block_active: "白名单阻断中",
   oom_protect: "低内存保护", oom_score_adj: "保留分值", current_oom_score_adj: "当前保留分值",
   proxy_rule_mode: "代理规则", free_flow_rule_mode: "免流规则",
   mixed_rule_priority: "混合优先级", auto_redirect: "TCP 快路径", tcp_congestion_control: "TCP 拥塞控制", tcp_congestion_control_current: "TCP 当前算法", udp_native_mode: "UDP 原生出口", udp_native_outbound: "UDP 出口节点", endpoint_independent_nat: "Full Cone NAT", reject_quic: "拒绝 QUIC", udp_timeout: "UDP 超时", ruleset_active: "规则集启用",
@@ -828,7 +856,7 @@ async function refreshStatusInner() {
 
     const wrap = document.getElementById("status-kv");
     wrap.innerHTML = "";
-    ["enabled", "settings_version", "config_valid", "config_error", "running", "pid", "api_alive", "tun_alive", "watchdog", "watchdog_running", "network_watch", "network_watch_running", "network_change_flush", "current_oom_score_adj", "oom_protect", "oom_score_adj", "process_name", "tun_interface", "boot_start", "init_service", "init_service_seen", "network_recovery_cooldown", "network_settle_delay", "network_health_retries", "network_health_retry_delay", "network_own_tun_grace", "package_mode", "tun_stack", "package_database_readable", "proxy_rule_mode", "free_flow_rule_mode", "mixed_rule_priority", "strategy_package_count", "strategy_process_lookup", "auto_redirect", "tcp_congestion_control", "tcp_congestion_control_current", "udp_native_mode", "udp_native_outbound", "endpoint_independent_nat", "reject_quic", "udp_timeout", "udp_timeout_effective", "ruleset_active", "ruleset_download_detour", "ruleset_update_interval", "ruleset_cache_time", "sniff", "sniff_timeout", "dns_mode", "dns_reverse_mapping", "ipv6_mode", "ipv6_available", "ipv6_effective_mode", "ipv6", "mode", "api", "data_dir", "config"].forEach(k => {
+    ["enabled", "settings_version", "config_valid", "config_error", "running", "pid", "api_alive", "tun_alive", "watchdog", "watchdog_running", "network_watch", "network_watch_running", "network_change_flush", "idle_sleep", "idle_sleep_running", "idle_sleep_state", "idle_sleep_block_whitelist", "idle_sleep_block_active", "idle_sleep_idle_seconds", "idle_sleep_scan_interval", "current_oom_score_adj", "oom_protect", "oom_score_adj", "process_name", "tun_interface", "boot_start", "init_service", "init_service_seen", "network_recovery_cooldown", "network_settle_delay", "network_health_retries", "network_health_retry_delay", "network_own_tun_grace", "package_mode", "tun_stack", "package_database_readable", "proxy_rule_mode", "free_flow_rule_mode", "mixed_rule_priority", "strategy_package_count", "strategy_process_lookup", "auto_redirect", "tcp_congestion_control", "tcp_congestion_control_current", "udp_native_mode", "udp_native_outbound", "endpoint_independent_nat", "reject_quic", "udp_timeout", "udp_timeout_effective", "ruleset_active", "ruleset_download_detour", "ruleset_update_interval", "ruleset_cache_time", "sniff", "sniff_timeout", "dns_mode", "dns_reverse_mapping", "ipv6_mode", "ipv6_available", "ipv6_effective_mode", "ipv6", "mode", "api", "data_dir", "config"].forEach(k => {
       if (!(k in kv)) return;
       const row = document.createElement("div");
       row.className = "kv";
@@ -941,6 +969,12 @@ function nodeSelectStatus(msg, warn) {
 
 function nodeEditStatus(msg, warn) {
   const el = document.getElementById("node-edit-status");
+  el.textContent = msg || "";
+  el.className = "field-hint" + (warn ? " warn" : "");
+}
+
+function speedtestStatus(msg, warn) {
+  const el = document.getElementById("speedtest-status");
   el.textContent = msg || "";
   el.className = "field-hint" + (warn ? " warn" : "");
 }
@@ -1169,6 +1203,52 @@ function switchNode() {
   );
 }
 
+function setSpeedtestRows(rows) {
+  const wrap = document.getElementById("speedtest-kv");
+  wrap.innerHTML = "";
+  rows.forEach(([k, v]) => {
+    const row = document.createElement("div");
+    row.className = "kv";
+    const key = document.createElement("span");
+    key.className = "k";
+    key.textContent = k;
+    const value = document.createElement("span");
+    value.className = "v mono";
+    value.textContent = v || "-";
+    row.appendChild(key);
+    row.appendChild(value);
+    wrap.appendChild(row);
+  });
+}
+
+function formatTcping(data) {
+  if (!data || !data.ok) return "";
+  const values = Array.isArray(data.values_ms) ? data.values_ms.join("/") : "";
+  return `${data.min_ms}ms min · ${data.avg_ms}ms avg` + (values ? ` · ${values}` : "");
+}
+
+async function speedtestCurrentNode() {
+  return withActionLock("speedtest-node", async () => {
+    const tag = document.getElementById("node-target").value || "proxy";
+    const url = document.getElementById("speedtest-url").value.trim() || "https://www.gstatic.com/generate_204";
+    speedtestStatus("测速中...");
+    setSpeedtestRows([]);
+    try {
+      const data = JSON.parse(await ctl("speedtest", tag, url, "8000"));
+      setSpeedtestRows([
+        ["出口", data.tag || tag],
+        ["节点", data.resolved_tag || "-"],
+        ["入口", data.server || data.tcping_error || "-"],
+        ["TCP 连接", formatTcping(data.tcping) || data.tcping_error || "-"],
+        ["真延迟", data.delay_ms !== undefined ? data.delay_ms + "ms" : (data.delay_error || "-")],
+      ]);
+      speedtestStatus(data.delay_error ? "真延迟失败,TCP 结果仍可参考" : "完成", !!data.delay_error);
+    } catch (e) {
+      speedtestStatus("测速失败:" + e.message, true);
+    }
+  });
+}
+
 function parseOutboundsArray(text) {
   const parsed = JSON.parse(text);
   if (!Array.isArray(parsed)) throw new Error("outbounds.json 必须是数组");
@@ -1344,6 +1424,7 @@ document.getElementById("node-selector-name").addEventListener("change", () => {
   nodeSelectStatus("");
 });
 document.getElementById("btn-node-load").addEventListener("click", () => loadNodeSelectors());
+document.getElementById("btn-node-speedtest").addEventListener("click", speedtestCurrentNode);
 document.getElementById("btn-node-edit-close").addEventListener("click", closeNodeEditor);
 document.getElementById("btn-node-edit-save").addEventListener("click", () => saveNodeEditor(false));
 document.getElementById("btn-node-edit-check").addEventListener("click", () => saveNodeEditor(true));
@@ -1364,12 +1445,17 @@ function ensureOutboundsLoaded() {
 }
 async function saveOutbounds(check) {
   return withActionLock("save-outbounds", async () => {
-    const text = document.getElementById("outbounds-text").value;
+    let text = document.getElementById("outbounds-text").value;
+    let outbounds;
     try {
-      JSON.parse(text);
+      outbounds = JSON.parse(text);
     } catch (e) {
       toast("JSON 格式错误: " + e.message);
       return false;
+    }
+    if (Array.isArray(outbounds) && normalizeOutboundsForSave(outbounds)) {
+      text = JSON.stringify(outbounds, null, 2);
+      document.getElementById("outbounds-text").value = text;
     }
     toast(check ? "正在保存并校验节点…" : "正在保存节点…");
     try {
@@ -1541,14 +1627,37 @@ function defaultXhttpXmux() {
   return { ...XHTTP_DEFAULT_XMUX };
 }
 
+function normalizeXhttpXmux(xmux) {
+  if (!xmux || typeof xmux !== "object" || Array.isArray(xmux)) return xmux;
+  if (Object.prototype.hasOwnProperty.call(xmux, "max_concurrency")) delete xmux.max_connections;
+  if (Object.prototype.hasOwnProperty.call(xmux, "maxConcurrency")) delete xmux.maxConnections;
+  return xmux;
+}
+
 function xhttpXmuxFromExtra(extra) {
   const xmux = {};
   if (extra.xmux && typeof extra.xmux === "object" && !Array.isArray(extra.xmux)) {
     copyMappedFields(extra.xmux, xmux, XHTTP_XMUX_FIELD_MAP);
   }
   copyMappedFields(extra, xmux, XHTTP_XMUX_FIELD_MAP);
-  if (Object.keys(xmux).length) return xmux;
+  if (Object.keys(xmux).length) return normalizeXhttpXmux(xmux);
   return truthy(extra.enableXmux) ? defaultXhttpXmux() : null;
+}
+
+function normalizeOutboundForSave(outbound) {
+  if (!outbound || typeof outbound !== "object" || Array.isArray(outbound)) return false;
+  const transport = outbound.transport;
+  if (!transport || typeof transport !== "object" || Array.isArray(transport)) return false;
+  if (String(transport.type || "").toLowerCase() !== "xhttp") return false;
+  const before = JSON.stringify(transport.xmux || null);
+  normalizeXhttpXmux(transport.xmux);
+  return before !== JSON.stringify(transport.xmux || null);
+}
+
+function normalizeOutboundsForSave(outbounds) {
+  let changed = false;
+  outbounds.forEach(o => { if (normalizeOutboundForSave(o)) changed = true; });
+  return changed;
 }
 
 function vmessTransport(net, host, path) {
@@ -1712,7 +1821,11 @@ function extractExportedOutbounds(text) {
     const data = JSON.parse(text);
     const arr = Array.isArray(data) ? data : (data && Array.isArray(data.outbounds) ? data.outbounds : null);
     if (!arr) return [];
-    return arr.filter(o => o && o.type && o.tag && !SPECIAL_OUT.includes(o.type));
+    return arr.filter(o => o && o.type && o.tag && !SPECIAL_OUT.includes(o.type))
+      .map(o => {
+        normalizeOutboundForSave(o);
+        return o;
+      });
   } catch (e) {
     return [];
   }
@@ -1734,7 +1847,13 @@ function parseManyLinks(text) {
     try { lines = normalizeImportText(b64ToStr(lines[0])).split(/\r?\n/).map(normalizeImportText).filter(Boolean); } catch (e) {}
   }
   const nodes = [];
-  for (const l of lines) { const n = parseLink(l); if (n) nodes.push(n); }
+  for (const l of lines) {
+    const n = parseLink(l);
+    if (n) {
+      normalizeOutboundForSave(n);
+      nodes.push(n);
+    }
+  }
   return nodes;
 }
 
@@ -2182,6 +2301,10 @@ const SETTINGS_GROUPS = [
       { key: "SBMAGIC_NETWORK_HEALTH_RETRIES", label: "检查次数", type: "number", hint: "连续失败后才恢复。" },
       { key: "SBMAGIC_NETWORK_HEALTH_RETRY_DELAY", label: "检查间隔(秒)", type: "number", hint: "两次检查之间等待。" },
       { key: "SBMAGIC_NETWORK_OWN_TUN_GRACE", label: "TUN 重建忽略(秒)", type: "number", hint: "重启核心时忽略自己的接口变化。" },
+      { key: "SBMAGIC_IDLE_SLEEP", label: "空闲休眠", type: "bool", badge: "Beta", hint: "白名单应用都退出并空闲后关闭核心。" },
+      { key: "SBMAGIC_IDLE_SLEEP_BLOCK_WHITELIST", label: "休眠阻断白名单", type: "bool", badge: "Beta", hint: "核心睡眠时阻断白名单网络。" },
+      { key: "SBMAGIC_IDLE_SLEEP_IDLE_SECONDS", label: "休眠等待(秒)", type: "number", hint: "满足空闲条件后等待多久再休眠。" },
+      { key: "SBMAGIC_IDLE_SLEEP_SCAN_INTERVAL", label: "休眠检查间隔(秒)", type: "number", hint: "检测应用启动/退出的间隔。" },
       { key: "SBMAGIC_OOM_PROTECT", label: "低内存保护", type: "bool", badge: "Beta", hint: "降低核心被系统后台清理的概率。" },
       { key: "SBMAGIC_OOM_SCORE_ADJ", label: "保留分值", type: "number", hint: "数值越低越不容易被清理;只在低内存保护开启时使用。" },
     ],
@@ -2190,7 +2313,7 @@ const SETTINGS_GROUPS = [
     id: "group-network",
     fields: [
       { key: "SBMAGIC_PROCESS_NAME", label: "进程名", type: "text", hint: "下次启动生效。" },
-      { key: "SBMAGIC_STACK", label: "TUN 栈", type: "select", options: ["gvisor", "system", "mixed"], badge: "Beta", hint: "gvisor 理论兼容性更好;system 理论性能更好;mixed 均衡。" },
+      { key: "SBMAGIC_STACK", label: "TUN 栈", type: "select", options: ["gvisor", "system", "mixed"], hint: "gvisor 理论兼容性更好;system 理论性能更好;mixed 均衡。" },
       { key: "SBMAGIC_INTERFACE", label: "TUN 接口名", type: "text", hint: "创建 TUN 时使用;最多 15 字节。" },
       { key: "SBMAGIC_MTU", label: "MTU", type: "number", hint: "TUN 包大小上限;默认 9000。" },
       { key: "SBMAGIC_AUTO_ROUTE", label: "自动路由", type: "bool", hint: "自动写入 TUN 路由。" },
@@ -2264,6 +2387,10 @@ const SETTINGS_DEFAULTS = {
   SBMAGIC_NETWORK_HEALTH_RETRIES: "2",
   SBMAGIC_NETWORK_HEALTH_RETRY_DELAY: "2",
   SBMAGIC_NETWORK_OWN_TUN_GRACE: "12",
+  SBMAGIC_IDLE_SLEEP: "false",
+  SBMAGIC_IDLE_SLEEP_BLOCK_WHITELIST: "true",
+  SBMAGIC_IDLE_SLEEP_IDLE_SECONDS: "300",
+  SBMAGIC_IDLE_SLEEP_SCAN_INTERVAL: "30",
   SBMAGIC_TCP_CONGESTION_CONTROL: "system",
   SBMAGIC_UDP_NATIVE_MODE: "off",
   SBMAGIC_UDP_NATIVE_OUTBOUND: "",

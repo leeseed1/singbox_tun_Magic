@@ -59,6 +59,7 @@ stop_all_service() {
   acquire_start_lock || { echo "another service operation is already in progress"; return 1; }
   trap 'release_start_lock' EXIT INT TERM HUP
   stop_last_good_promote_timer
+  stop_idlesleep
   stop_init_service
   stop_netwatch
   stop_watchdog

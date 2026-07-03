@@ -18,6 +18,11 @@ func main() {
 			fmt.Fprintln(os.Stderr, "ERROR:", err)
 			os.Exit(1)
 		}
+	case "speedtest":
+		if err := speedtestCmd(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "ERROR:", err)
+			os.Exit(1)
+		}
 	default:
 		usage()
 		os.Exit(2)
@@ -26,6 +31,7 @@ func main() {
 
 func usage() {
 	fmt.Fprintln(os.Stderr, "usage: magicctl-go render --data-dir DIR [--output FILE]")
+	fmt.Fprintln(os.Stderr, "       magicctl-go speedtest --data-dir DIR [--tag TAG] [--url URL] [--timeout-ms N] [--attempts N]")
 }
 
 func renderCmd(args []string) error {
