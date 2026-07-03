@@ -207,6 +207,7 @@ jobs:
               {"type": "document", "media": "attach://arm64", "caption": text},
               {"type": "document", "media": "attach://x86_64"},
           ]
+          Path("/tmp/tg_caption.txt").write_text(text, encoding="utf-8")
           Path("/tmp/tg_media.json").write_text(json.dumps(media, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
           PY
 
@@ -223,7 +224,25 @@ jobs:
           echo "Telegram media group HTTP ${http_code}"
           if [ "${http_code}" != "200" ]; then
             cat /tmp/tg_resp.json 2>/dev/null || true
-            echo "Telegram media group failed (HTTP ${http_code})" >&2
-            exit 1
+            if [ "${http_code}" != "413" ]; then
+              echo "Telegram media group failed (HTTP ${http_code})" >&2
+              exit 1
+            fi
+            echo "Telegram media group too large; sending arm64 zip instead"
+            http_code="$(curl -sS -o /tmp/tg_resp.json -w '%{http_code}' \
+              --retry 3 \
+              --retry-delay 2 \
+              --connect-timeout 10 \
+              --max-time 180 \
+              "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+              --form-string "chat_id=${chat_id}" \
+              --form-string "caption=$(cat /tmp/tg_caption.txt)" \
+              --form "document=@${zip_arm64};filename=${zip_name_arm64};type=application/zip")"
+            echo "Telegram arm64 zip HTTP ${http_code}"
+            if [ "${http_code}" != "200" ]; then
+              cat /tmp/tg_resp.json 2>/dev/null || true
+              echo "Telegram arm64 zip failed (HTTP ${http_code})" >&2
+              exit 1
+            fi
           fi
           echo "Telegram announcement sent"
