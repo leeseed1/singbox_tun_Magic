@@ -194,61 +194,36 @@ jobs:
           fi
 
           TG_TAG="${tag}" TG_RELEASE_URL="${release_url}" python3 - <<'PY'
+          import json
           import os
           from pathlib import Path
           tag = os.environ["TG_TAG"]
           release_url = os.environ["TG_RELEASE_URL"]
           changelog = Path("/tmp/tg_log.txt").read_text(encoding="utf-8").strip()
           text = f"星盘 {tag} 已发布\n\n下载: {release_url}\n\n日志:\n{changelog}"
-          if len(text) > 4000:
-              text = text[:3997].rstrip() + "..."
-          Path("/tmp/tg_text.txt").write_text(text, encoding="utf-8")
+          if len(text) > 1000:
+              text = text[:997].rstrip() + "..."
+          media = [
+              {"type": "document", "media": "attach://arm64", "caption": text},
+              {"type": "document", "media": "attach://x86_64"},
+          ]
+          Path("/tmp/tg_media.json").write_text(json.dumps(media, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
           PY
 
-          # 1. Send text announcement
-          msg_resp="$(curl -sS \
-            --retry 3 \
-            --retry-delay 2 \
-            --connect-timeout 10 \
-            --max-time 30 \
-            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
-            --form-string "chat_id=${chat_id}" \
-            --form-string "text=$(cat /tmp/tg_text.txt)" \
-            --form-string "disable_web_page_preview=false")"
-          echo "${msg_resp}" | python3 -c "import sys,json; print('message_id:', json.load(sys.stdin).get('result',{}).get('message_id','?'))" || true
-          reply_to="$(echo "${msg_resp}" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('message_id',''))" 2>/dev/null || true)"
-
-          # 2. Send arm64 zip
           http_code="$(curl -sS -o /tmp/tg_resp.json -w '%{http_code}' \
             --retry 3 \
             --retry-delay 2 \
             --connect-timeout 10 \
-            --max-time 180 \
-            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+            --max-time 300 \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMediaGroup" \
             --form-string "chat_id=${chat_id}" \
-            ${reply_to:+--form-string "reply_to_message_id=${reply_to}"} \
-            --form "document=@${zip_arm64};filename=${zip_name_arm64};type=application/zip")"
-          echo "Telegram arm64 zip HTTP ${http_code}"
+            --form-string "media=$(cat /tmp/tg_media.json)" \
+            --form "arm64=@${zip_arm64};filename=${zip_name_arm64};type=application/zip" \
+            --form "x86_64=@${zip_x86_64};filename=${zip_name_x86_64};type=application/zip")"
+          echo "Telegram media group HTTP ${http_code}"
           if [ "${http_code}" != "200" ]; then
             cat /tmp/tg_resp.json 2>/dev/null || true
-            echo "Telegram arm64 zip failed (HTTP ${http_code})" >&2
-            exit 1
-          fi
-
-          # 3. Send x86_64 zip
-          http_code="$(curl -sS -o /tmp/tg_resp.json -w '%{http_code}' \
-            --retry 3 \
-            --retry-delay 2 \
-            --connect-timeout 10 \
-            --max-time 180 \
-            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
-            --form-string "chat_id=${chat_id}" \
-            ${reply_to:+--form-string "reply_to_message_id=${reply_to}"} \
-            --form "document=@${zip_x86_64};filename=${zip_name_x86_64};type=application/zip")"
-          echo "Telegram x86_64 zip HTTP ${http_code}"
-          if [ "${http_code}" != "200" ]; then
-            cat /tmp/tg_resp.json 2>/dev/null || true
-            echo "Telegram x86_64 zip failed (HTTP ${http_code})" >&2
+            echo "Telegram media group failed (HTTP ${http_code})" >&2
             exit 1
           fi
           echo "Telegram announcement sent"

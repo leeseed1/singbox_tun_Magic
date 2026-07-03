@@ -2,10 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
 )
+
+const maxUserConfiguredUID = whitelistSentinelUID - 1
 
 func readJSONFile[T any](path string) (T, error) {
 	var out T
@@ -41,6 +44,7 @@ func readUIDListFile(path string) ([]uint64, error) {
 		return nil, err
 	}
 	uids := []uint64{}
+	seen := map[uint64]bool{}
 	for _, raw := range strings.Split(string(data), "\n") {
 		line := strings.TrimSpace(strings.TrimSuffix(raw, "\r"))
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -50,6 +54,13 @@ func readUIDListFile(path string) ([]uint64, error) {
 		if err != nil {
 			return nil, err
 		}
+		if uid > maxUserConfiguredUID {
+			return nil, fmt.Errorf("uid %d is out of supported range 0-%d", uid, maxUserConfiguredUID)
+		}
+		if seen[uid] {
+			continue
+		}
+		seen[uid] = true
 		uids = append(uids, uid)
 	}
 	return uids, nil

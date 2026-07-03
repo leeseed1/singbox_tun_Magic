@@ -31,6 +31,52 @@ func TestRenderDefaultSkipsDefaultStrategyPackageLookup(t *testing.T) {
 	}
 }
 
+func TestCustomUIDsRenderByPackageMode(t *testing.T) {
+	whiteDir := testDataDir(t, map[string]string{
+		"uids.include": "2000\n2000\n2001\n",
+		"uids.exclude": "1000\n",
+	})
+	whiteCfg, err := renderConfig(newPaths(whiteDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	whiteData := string(mustJSON(t, whiteCfg))
+	if !strings.Contains(whiteData, `"include_uid":[4294967294,2000,2001]`) {
+		t.Fatalf("white mode should render sentinel plus custom include UIDs:\n%s", whiteData)
+	}
+	if strings.Contains(whiteData, `"exclude_uid"`) {
+		t.Fatalf("white mode should not render custom exclude UIDs:\n%s", whiteData)
+	}
+
+	blackDir := testDataDir(t, map[string]string{
+		"settings.env": "SBMAGIC_PACKAGE_MODE=black\n",
+		"uids.include": "2000\n",
+		"uids.exclude": "1000\n1000\n1001\n",
+	})
+	blackCfg, err := renderConfig(newPaths(blackDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	blackData := string(mustJSON(t, blackCfg))
+	if !strings.Contains(blackData, `"exclude_uid":[1000,1001]`) {
+		t.Fatalf("black mode should render custom exclude UIDs:\n%s", blackData)
+	}
+	if strings.Contains(blackData, `"include_uid"`) {
+		t.Fatalf("black mode should not render custom include UIDs:\n%s", blackData)
+	}
+}
+
+func TestCustomUIDsRejectReservedSentinel(t *testing.T) {
+	dir := testDataDir(t, map[string]string{
+		"uids.include": "4294967294\n",
+	})
+
+	_, err := renderConfig(newPaths(dir))
+	if err == nil || !strings.Contains(err.Error(), "out of supported range") {
+		t.Fatalf("expected reserved sentinel UID to fail, got %v", err)
+	}
+}
+
 func TestRejectQUICStaysOnProxyPaths(t *testing.T) {
 	dir := testDataDir(t, map[string]string{
 		"settings.env": strings.Join([]string{

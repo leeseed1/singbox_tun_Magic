@@ -24,13 +24,20 @@ idlesleep_state() {
 }
 
 idlesleep_include_signature() {
-  if [ ! -f "$INCLUDE_FILE" ]; then
-    echo none
+  idlesleep_file_signature "$INCLUDE_FILE"
+  idlesleep_file_signature "$UIDS_INCLUDE_FILE"
+}
+
+idlesleep_file_signature() {
+  file="$1"
+  if [ ! -f "$file" ]; then
+    echo "$file:none"
     return 0
   fi
-  cksum "$INCLUDE_FILE" 2>/dev/null || {
-    wc -c "$INCLUDE_FILE" 2>/dev/null
-    file_mtime_epoch "$INCLUDE_FILE"
+  printf '%s:' "$file"
+  cksum "$file" 2>/dev/null || {
+    wc -c "$file" 2>/dev/null
+    file_mtime_epoch "$file"
   }
 }
 
@@ -57,16 +64,32 @@ idlesleep_package_listing() {
   return 1
 }
 
+idlesleep_list_custom_uids() {
+  [ -f "$UIDS_INCLUDE_FILE" ] || return 0
+  awk '
+    {
+      line = $0
+      sub(/\r$/, "", line)
+      sub(/^[ \t]+/, "", line)
+      sub(/[ \t]+$/, "", line)
+      if (line != "" && line !~ /^#/ && line ~ /^[0-9]+$/ && line + 0 <= 4294967293) print line
+    }
+  ' "$UIDS_INCLUDE_FILE" 2>/dev/null
+}
+
 idlesleep_whitelist_uids() {
   sig="$(idlesleep_include_signature)"
   if [ -f "$IDLESLEEP_UIDS_FILE" ] && [ -f "$IDLESLEEP_UIDS_SIG_FILE" ] && [ "$(cat "$IDLESLEEP_UIDS_SIG_FILE" 2>/dev/null)" = "$sig" ]; then
     cat "$IDLESLEEP_UIDS_FILE" 2>/dev/null
     return 0
   fi
+  custom_uids="$(idlesleep_list_custom_uids)"
   pkgs="$(idlesleep_list_packages)"
   if [ -z "$pkgs" ]; then
-    : > "$IDLESLEEP_UIDS_FILE"
+    printf '%s\n' "$custom_uids" | awk 'NF' | sort -u > "$IDLESLEEP_UIDS_FILE"
     printf '%s\n' "$sig" > "$IDLESLEEP_UIDS_SIG_FILE"
+    chmod 600 "$IDLESLEEP_UIDS_FILE" "$IDLESLEEP_UIDS_SIG_FILE" 2>/dev/null || true
+    cat "$IDLESLEEP_UIDS_FILE" 2>/dev/null
     return 0
   fi
   tmp_pkgs="$IDLESLEEP_UIDS_FILE.pkgs.$$"
@@ -97,11 +120,16 @@ idlesleep_whitelist_uids() {
           break
         }
       }
-    }
-  ' "$tmp_pkgs" "$tmp_listing" | sort -u > "$tmp_uids" || {
-    rm -f "$tmp_pkgs" "$tmp_listing" "$tmp_uids"
+  }
+  ' "$tmp_pkgs" "$tmp_listing" > "$tmp_uids.resolved" || {
+    rm -f "$tmp_pkgs" "$tmp_listing" "$tmp_uids" "$tmp_uids.resolved"
     return 1
   }
+  { cat "$tmp_uids.resolved" 2>/dev/null; printf '%s\n' "$custom_uids"; } | awk 'NF' | sort -u > "$tmp_uids" || {
+    rm -f "$tmp_pkgs" "$tmp_listing" "$tmp_uids" "$tmp_uids.resolved"
+    return 1
+  }
+  rm -f "$tmp_uids.resolved"
   rm -f "$tmp_pkgs" "$tmp_listing"
   mv -f "$tmp_uids" "$IDLESLEEP_UIDS_FILE"
   printf '%s\n' "$sig" > "$IDLESLEEP_UIDS_SIG_FILE"
@@ -396,4 +424,3 @@ sync_idlesleep() {
   fi
   stop_idlesleep
 }
-

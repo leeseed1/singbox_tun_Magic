@@ -19,6 +19,8 @@ EXCLUDE_FILE="$CONFIG_DIR/packages.exclude"
 INCLUDE_FILE="$CONFIG_DIR/packages.include"
 PROXY_PACKAGES_FILE="$CONFIG_DIR/packages.proxy"
 FREE_FLOW_PACKAGES_FILE="$CONFIG_DIR/packages.free-flow"
+UIDS_INCLUDE_FILE="$CONFIG_DIR/uids.include"
+UIDS_EXCLUDE_FILE="$CONFIG_DIR/uids.exclude"
 DNS_DIRECT_FILE="$CONFIG_DIR/dns-direct-domains.txt"
 GEOSITE_CN_RULESET="$RULESET_DIR/geosite-cn.srs"
 GEOIP_CN_RULESET="$RULESET_DIR/geoip-cn.srs"
@@ -107,7 +109,7 @@ Commands:
   speedtest [TAG] [URL] [TIMEOUT_MS]
   fetch URL              Fetch a subscription URL and print the body
   ruleset-refresh        Download local rule-sets and safe-reload when active
-  config get KEY        Print a config file (settings|outbounds|exclude|include|proxy-packages|free-flow-packages|dns-direct)
+  config get KEY        Print a config file (settings|outbounds|exclude|include|proxy-packages|free-flow-packages|uids-include|uids-exclude|dns-direct)
   config migration-notice Print and clear one upgrade notice
   config set KEY        Overwrite a config file from stdin (keeps KEY.bak)
   config set-strategies Overwrite proxy/free-flow package strategy files atomically
@@ -165,4 +167,3 @@ case "$cmd" in
   ""|-h|--help|help) usage ;;
   *) usage; exit 1 ;;
 esac
-

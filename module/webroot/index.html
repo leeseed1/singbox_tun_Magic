@@ -475,6 +475,7 @@
         </div>
         <div>
           <div class="col-title">强制免流策略(packages.free-flow)</div>
+          <textarea id="free-flow-packages-text" spellcheck="false" placeholder="一行一个包名"></textarea>
         </div>
         <div>
           <div class="col-title">自定义 UID 接入 TUN (Beta) <span class="badge">Beta</span></div>
@@ -483,8 +484,6 @@
         <div>
           <div class="col-title">自定义 UID 排除 TUN (Beta) <span class="badge">Beta</span></div>
           <textarea id="uids-exclude-text" spellcheck="false" placeholder="一行一个 UID 数字"></textarea>
-        </div>
-          <textarea id="free-flow-packages-text" spellcheck="false" placeholder="一行一个包名"></textarea>
         </div>
       </div>
     </details>
@@ -2138,7 +2137,7 @@ document.getElementById("btn-pkg-load").addEventListener("click", loadPerApp);
 document.getElementById("btn-pkg-save").addEventListener("click", savePerApp);
 document.getElementById("btn-pkg-undo").addEventListener("click", () => withActionLock("undo-per-app", async () => {
   try {
-    for (const key of ["settings", "exclude", "include", "proxy-packages", "free-flow-packages"]) {
+    for (const key of ["settings", "exclude", "include", "proxy-packages", "free-flow-packages", "uids-include", "uids-exclude"]) {
       try { await ctl("config", "rollback", key); }
       catch (e) { if (!String(e.message).includes("no backup")) throw e; }
     }
@@ -2192,7 +2191,11 @@ function perAppPayload() {
     "__SBMAGIC_PROXY_PACKAGES__\n" +
     document.getElementById("proxy-packages-text").value.replace(/\r\n/g, "\n") + "\n" +
     "__SBMAGIC_FREE_FLOW_PACKAGES__\n" +
-    document.getElementById("free-flow-packages-text").value.replace(/\r\n/g, "\n");
+    document.getElementById("free-flow-packages-text").value.replace(/\r\n/g, "\n") + "\n" +
+    "__SBMAGIC_INCLUDE_UIDS__\n" +
+    document.getElementById("uids-include-text").value.replace(/\r\n/g, "\n") + "\n" +
+    "__SBMAGIC_EXCLUDE_UIDS__\n" +
+    document.getElementById("uids-exclude-text").value.replace(/\r\n/g, "\n");
 }
 
 function writeActivePackageSet(set) {
