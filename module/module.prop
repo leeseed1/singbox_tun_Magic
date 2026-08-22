@@ -4,4 +4,4 @@ version=2026.08.22.1
 versionCode=23
 author=XUANJI233
 description=sing-box-extended 原生 TUN 常驻模块,支持可配置进程名/TUN 名、WebUI 与安全本机控制面
-updateJson=https://github.com/XUANJI233/singbox_tun_Magic/releases/latest/download/update.json
+updateJson=https://github.com/leeseed1/singbox_tun_Magic/releases/latest/download/update.json
