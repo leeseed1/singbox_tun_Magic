@@ -44,6 +44,7 @@ start_service_locked() {
   [ "$SBMAGIC_MONITOR_CHILD" = "true" ] || ensure_watchdog
   sync_netwatch
   sync_idlesleep
+  sync_process_rotate
   status
 }
 

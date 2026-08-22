@@ -9,6 +9,7 @@ load_settings() {
 }
 
 set_process_binary_path() {
+  resolve_process_name
   case "$SBMAGIC_PROCESS_NAME" in
     ""|"."|".."|*/*|*\\*|*[!A-Za-z0-9._-]*)
       die "invalid SBMAGIC_PROCESS_NAME: use only A-Z a-z 0-9 . _ -"

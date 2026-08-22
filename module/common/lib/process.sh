@@ -1,6 +1,45 @@
 # shellcheck shell=sh
 # Loaded by magicctl. Do not execute directly.
 
+random_process_name() {
+  hex=""
+  if command -v od >/dev/null 2>&1; then
+    hex="$(od -An -N6 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')"
+  fi
+  case "$hex" in
+    ''|*[!0-9a-fA-F]*)
+      hex="$(date +%s)$$"
+      ;;
+  esac
+  # nd-<12 hex>: always starts with a letter, only uses [A-Za-z0-9-], and is
+  # clearly namespaced to this module's bin dir so it can never collide with
+  # the fixed helper names (netd-helper, magic-fetch, magicctl-go).
+  echo "nd-$hex"
+}
+
+# Random mode: pick the persisted random name or generate + persist a new one,
+# then override SBMAGIC_PROCESS_NAME with it. Manual mode is a no-op so the
+# user-provided name flows through the existing validation unchanged.
+resolve_process_name() {
+  [ "$SBMAGIC_PROCESS_NAME_MODE" = "random" ] || return 0
+  random_name=""
+  if [ -f "$PROCESS_NAME_RANDOM_FILE" ]; then
+    random_name="$(cat "$PROCESS_NAME_RANDOM_FILE" 2>/dev/null)"
+    case "$random_name" in
+      ''|.|..|*/*|*\\*|*[!A-Za-z0-9._-]*)
+        random_name=""
+        ;;
+    esac
+  fi
+  if [ -z "$random_name" ]; then
+    random_name="$(random_process_name)"
+    mkdir -p "$RUNTIME_DIR" 2>/dev/null
+    echo "$random_name" > "$PROCESS_NAME_RANDOM_FILE" 2>/dev/null
+    chmod 600 "$PROCESS_NAME_RANDOM_FILE" 2>/dev/null
+  fi
+  SBMAGIC_PROCESS_NAME="$random_name"
+}
+
 cleanup_stale_process_binaries() {
   [ -f "$CORE_BIN" ] || return 0
   for candidate in "$BIN_DIR"/* "$BIN_DIR"/.[!.]* "$BIN_DIR"/..?*; do

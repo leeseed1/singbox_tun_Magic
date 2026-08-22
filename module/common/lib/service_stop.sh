@@ -60,6 +60,7 @@ stop_all_service() {
   trap 'release_start_lock' EXIT INT TERM HUP
   stop_last_good_promote_timer
   stop_idlesleep
+  stop_process_rotate
   stop_init_service
   stop_netwatch
   stop_watchdog

@@ -26,6 +26,9 @@ npid="$(cat "$NPID_FILE" 2>/dev/null)"
 nmpid="$(cat "$NMPID_FILE" 2>/dev/null)"
 [ -n "$nmpid" ] && kill "$nmpid" 2>/dev/null
 
+rpid="$(cat "$DATA_DIR/runtime/process-rotate.pid" 2>/dev/null)"
+[ -n "$rpid" ] && kill "$rpid" 2>/dev/null
+
 wpid="$(cat "$WPID_FILE" 2>/dev/null)"
 [ -n "$wpid" ] && kill "$wpid" 2>/dev/null
 
@@ -51,11 +54,13 @@ BIN="$(cat "$PROCESS_FILE" 2>/dev/null)"
 [ -n "$BIN" ] || BIN="$DATA_DIR/bin/netd-helper"
 if command -v pgrep >/dev/null 2>&1; then
   for pid in $(pgrep -f "$DATA_DIR/magicctl netwatch" 2>/dev/null); do kill "$pid" 2>/dev/null; done
+  for pid in $(pgrep -f "$DATA_DIR/magicctl rotate" 2>/dev/null); do kill "$pid" 2>/dev/null; done
   for pid in $(pgrep -f "$DATA_DIR/magicctl watchdog" 2>/dev/null); do kill "$pid" 2>/dev/null; done
   for pid in $(pgrep -f "$BIN" 2>/dev/null); do kill "$pid" 2>/dev/null; done
   for pid in $(pgrep -f "$DATA_DIR/bin/" 2>/dev/null); do kill "$pid" 2>/dev/null; done
   sleep 1
   for pid in $(pgrep -f "$DATA_DIR/magicctl netwatch" 2>/dev/null); do kill -9 "$pid" 2>/dev/null; done
+  for pid in $(pgrep -f "$DATA_DIR/magicctl rotate" 2>/dev/null); do kill -9 "$pid" 2>/dev/null; done
   for pid in $(pgrep -f "$DATA_DIR/magicctl watchdog" 2>/dev/null); do kill -9 "$pid" 2>/dev/null; done
   for pid in $(pgrep -f "$BIN" 2>/dev/null); do kill -9 "$pid" 2>/dev/null; done
   for pid in $(pgrep -f "$DATA_DIR/bin/" 2>/dev/null); do kill -9 "$pid" 2>/dev/null; done

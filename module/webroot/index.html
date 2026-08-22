@@ -2448,7 +2448,9 @@ const SETTINGS_GROUPS = [
   {
     id: "group-network",
     fields: [
-      { key: "SBMAGIC_PROCESS_NAME", label: "进程名", type: "text", hint: "下次启动生效。" },
+      { key: "SBMAGIC_PROCESS_NAME", label: "进程名", type: "text", hint: "仅手动模式生效;随机模式自动生成并忽略此值。" },
+      { key: "SBMAGIC_PROCESS_NAME_MODE", label: "进程名模式", type: "select", options: ["manual", "random"], defaultValue: "manual", hint: "manual 用上方手动名称;random 每 N 小时自动更换进程名(会重启代理)。" },
+      { key: "SBMAGIC_PROCESS_ROTATE_HOURS", label: "进程名更换周期(小时)", type: "number", defaultValue: "24", hint: "仅随机模式生效;到点后停止并重启代理以更换进程名。" },
       { key: "SBMAGIC_STACK", label: "TUN 栈", type: "select", options: ["gvisor", "system", "mixed"], hint: "gvisor 理论兼容性更好;system 理论性能更好;mixed 均衡。" },
       { key: "SBMAGIC_INTERFACE", label: "TUN 接口名", type: "text", hint: "创建 TUN 时使用;最多 15 字节。" },
       { key: "SBMAGIC_MTU", label: "MTU", type: "number", hint: "TUN 包大小上限;默认 9000。" },
@@ -2529,6 +2531,8 @@ const SETTINGS_DEFAULTS = {
   SBMAGIC_IDLE_SLEEP_IDLE_SECONDS: "300",
   SBMAGIC_IDLE_SLEEP_SCAN_INTERVAL: "30",
   SBMAGIC_TCP_CONGESTION_CONTROL: "system",
+  SBMAGIC_PROCESS_NAME_MODE: "manual",
+  SBMAGIC_PROCESS_ROTATE_HOURS: "24",
   SBMAGIC_UDP_NATIVE_MODE: "off",
   SBMAGIC_UDP_NATIVE_OUTBOUND: "",
   SBMAGIC_UDP_TIMEOUT: "auto",

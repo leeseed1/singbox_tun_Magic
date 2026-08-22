@@ -57,6 +57,8 @@ func defaultSettings() map[string]string {
 		"SBMAGIC_SETTINGS_VERSION":           "2",
 		"SBMAGIC_STACK":                      "gvisor",
 		"SBMAGIC_PROCESS_NAME":               "netd-helper",
+		"SBMAGIC_PROCESS_NAME_MODE":          "manual",
+		"SBMAGIC_PROCESS_ROTATE_HOURS":       "24",
 		"SBMAGIC_INTERFACE":                  "utun0",
 		"SBMAGIC_MTU":                        "9000",
 		"SBMAGIC_IPV6":                       "true",

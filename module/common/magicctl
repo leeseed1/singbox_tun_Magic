@@ -50,6 +50,9 @@ FAIL_COUNT_FILE="$RUNTIME_DIR/watchdog.failcount"
 SUPERVISOR_RESTART_FILE="$RUNTIME_DIR/supervisor.restart"
 SUPERVISOR_ROLLBACK_FILE="$RUNTIME_DIR/supervisor.rollback"
 INITD_SEEN_FILE="$RUNTIME_DIR/initd.seen"
+PROCESS_NAME_RANDOM_FILE="$RUNTIME_DIR/process-name.random"
+PROCESS_ROTATE_PID_FILE="$RUNTIME_DIR/process-rotate.pid"
+PROCESS_ROTATE_STATE_FILE="$RUNTIME_DIR/process-rotate.state"
 MIGRATION_NOTICE_FILE="$RUNTIME_DIR/settings.migration.notice"
 START_LOCK_DIR="$RUNTIME_DIR/start.lock"
 CONFIG_LOCK_DIR="$RUNTIME_DIR/config.lock"
@@ -76,7 +79,7 @@ LIB_DIR="${SBMAGIC_LIB_DIR:-$SBMAGIC_SELF_DIR/lib}"
 
 for lib in \
   base settings_defaults settings_runtime validators settings_validate process \
-  firewall packages rulesets user_certs ipv6 api_env render locks service_start service_stop \
+  process_rotate firewall packages rulesets user_certs ipv6 api_env render locks service_start service_stop \
   service_reload status api health netwatch supervisor tcp_tuning config_files \
   config_per_app init speedtest idlesleep; do
   lib_file="$LIB_DIR/$lib.sh"
@@ -120,6 +123,7 @@ Commands:
   watchdog             Event-driven supervisor with crash-loop guard
   netwatch             Event-driven network change monitor
   idlesleep            Beta idle sleep monitor
+  process-rotate       Random process-name rotation daemon (manual for testing)
   initd                Entry point for Android init service
 EOF
 }
@@ -164,6 +168,7 @@ case "$cmd" in
   watchdog) watchdog ;;
   netwatch) netwatch ;;
   idlesleep) idlesleep ;;
+  process-rotate|rotate) process_rotate ;;
   initd) initd ;;
   ""|-h|--help|help) usage ;;
   *) usage; exit 1 ;;
