@@ -11,6 +11,7 @@ rule_sets_used() {
 # Falls back to defaults if the caller hasn't loaded settings yet.
 fetcher_run() {
   [ -n "${SBMAGIC_DNS_LOCAL_SERVER:-}" ] || load_settings_values
+  sync_user_certs
   SBMAGIC_DNS_LOCAL_SERVER="${SBMAGIC_DNS_LOCAL_SERVER:-}" "$FETCHER" "$@"
 }
 

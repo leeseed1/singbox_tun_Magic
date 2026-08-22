@@ -2460,6 +2460,7 @@ const SETTINGS_GROUPS = [
       { key: "SBMAGIC_STRICT_ROUTE", label: "严格路由", type: "bool", hint: "收紧系统路由,减少流量绕过 TUN。" },
       { key: "SBMAGIC_ENDPOINT_INDEPENDENT_NAT", label: "Full Cone NAT", type: "bool", badge: "Beta", hint: "利于游戏/语音穿透;可能略降速度。" },
       { key: "SBMAGIC_REJECT_QUIC", label: "拒绝 QUIC", type: "bool", defaultValue: "false", badge: "Beta", hint: "TCP 节点下可减少 HTTP/3 卡顿。" },
+      { key: "SBMAGIC_TRUST_USER_CERTS", label: "信任用户证书", type: "bool", defaultValue: "true", hint: "把手机里已安装的个人证书加入 TLS 信任链,解决自签节点/域名证书校验失败。" },
       {
         key: "SBMAGIC_IPV6_MODE", label: "IPv6 处理", type: "select",
         options: ["auto", "proxy", "block", "off"],
@@ -2531,6 +2532,7 @@ const SETTINGS_DEFAULTS = {
   SBMAGIC_UDP_NATIVE_MODE: "off",
   SBMAGIC_UDP_NATIVE_OUTBOUND: "",
   SBMAGIC_UDP_TIMEOUT: "auto",
+  SBMAGIC_TRUST_USER_CERTS: "true",
 };
 
 let settingsRawText = "";

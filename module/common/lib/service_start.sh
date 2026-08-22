@@ -23,6 +23,7 @@ start_service_locked() {
   ensure_api_env
   apply_tcp_congestion_control
   apply_api_firewall
+  sync_user_certs
   mv -f "$RUN_LOG" "$RUN_LOG.old" 2>/dev/null
   "$SING_BOX" run -D "$DATA_DIR" -c "$CONFIG_FILE" >> "$RUN_LOG" 2>&1 &
   echo $! > "$PID_FILE"

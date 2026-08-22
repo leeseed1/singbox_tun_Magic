@@ -7,6 +7,7 @@ RUNTIME_DIR="$DATA_DIR/runtime"
 LOG_DIR="$DATA_DIR/logs"
 CACHE_DIR="$DATA_DIR/cache"
 RULESET_DIR="$CACHE_DIR/rulesets"
+USER_CERTS_DIR="$DATA_DIR/certs"
 
 CORE_BIN="$BIN_DIR/.core"
 SING_BOX="$BIN_DIR/netd-helper"
@@ -75,7 +76,7 @@ LIB_DIR="${SBMAGIC_LIB_DIR:-$SBMAGIC_SELF_DIR/lib}"
 
 for lib in \
   base settings_defaults settings_runtime validators settings_validate process \
-  firewall packages rulesets ipv6 api_env render locks service_start service_stop \
+  firewall packages rulesets user_certs ipv6 api_env render locks service_start service_stop \
   service_reload status api health netwatch supervisor tcp_tuning config_files \
   config_per_app init speedtest idlesleep; do
   lib_file="$LIB_DIR/$lib.sh"

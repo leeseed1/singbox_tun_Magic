@@ -94,6 +94,7 @@ func defaultSettings() map[string]string {
 		"SBMAGIC_UDP_TIMEOUT":                "auto",
 		"SBMAGIC_SNIFF":                      "false",
 		"SBMAGIC_SNIFF_TIMEOUT":              "100ms",
+		"SBMAGIC_TRUST_USER_CERTS":           "true",
 	}
 }
 

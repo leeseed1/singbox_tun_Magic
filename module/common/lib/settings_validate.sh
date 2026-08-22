@@ -18,6 +18,7 @@ validate_settings() {
   json_bool "$SBMAGIC_STRICT_ROUTE" >/dev/null
   json_bool "$SBMAGIC_API_FIREWALL" >/dev/null
   json_bool "$SBMAGIC_SNIFF" >/dev/null
+  json_bool "$SBMAGIC_TRUST_USER_CERTS" >/dev/null
   json_bool "$SBMAGIC_OOM_PROTECT" >/dev/null
   json_bool "$SBMAGIC_DNS_REVERSE_MAPPING" >/dev/null
 
